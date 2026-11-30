@@ -582,7 +582,7 @@ private fun RoomLines(lines: List<RoomLine>, memberId: String, serverUrl: String
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun HeldEntryCard(entry: ConversationEntry, serverUrl: String, onRelease: (() -> Unit)?) {
+internal fun HeldEntryCard(entry: ConversationEntry, serverUrl: String, onRelease: (() -> Unit)?) {
     val card = LinkCard(
         url = entry.url.orEmpty(), title = entry.title,
         site = entry.site ?: L("suggest.kind.${entry.collection}"),
