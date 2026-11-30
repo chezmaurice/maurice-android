@@ -141,6 +141,21 @@ class Session(
      */
     var onMemberGone: ((householdId: String, memberId: String) -> Unit)? = null
 
+    /**
+     * Set by an app that asks about the AI providers itself and words the
+     * server's refusal for want of that answer (Carnet): see
+     * [ApiClient.onConsentRefused]. Read at each refusal, not when a client is made.
+     */
+    var consentRefused: (() -> String?)? = null
+    private val onConsentRefused: () -> String? = { consentRefused?.invoke() }
+
+    /**
+     * The sessions given up here that their server has not closed yet: sent
+     * when a member signs out or a household is forgotten, and again each
+     * time the app comes to the front.
+     */
+    val closures = SessionClosures(store, "$prefix.pending-logouts", now) { SessionClosures.post(http, it) }
+
     // ── Clients ────────────────────────────────────────────
 
     /** The current household as its active member, or null when signed out. */
@@ -148,14 +163,14 @@ class Session(
         val household = _state.value.current ?: return null
         val memberId = household.activeMemberId ?: return null
         val token = token(household.id, memberId) ?: return null
-        return ApiClient(household.serverUrl, token, http) { onUnauthorized(household.id, memberId) }
+        return ApiClient(household.serverUrl, token, http, { onUnauthorized(household.id, memberId) }, onConsentRefused)
     }
 
     /** Any household as one of its members still signed in on this device (Carnet's outbox), or null. */
     fun apiAs(householdId: String, memberId: String): ApiClient? {
         val household = household(householdId) ?: return null
         val token = token(householdId, memberId) ?: return null
-        return ApiClient(household.serverUrl, token, http) { onUnauthorized(householdId, memberId) }
+        return ApiClient(household.serverUrl, token, http, { onUnauthorized(householdId, memberId) }, onConsentRefused)
     }
 
     private fun anonymous(serverUrl: String) = ApiClient(serverUrl, null, http)
@@ -314,7 +329,7 @@ class Session(
     private suspend fun unread(household: Household, serverUrl: String): Int? {
         val memberId = household.activeMemberId ?: return null
         val token = token(household.id, memberId) ?: return null
-        val client = ApiClient(serverUrl, token, http) { onUnauthorized(household.id, memberId) }
+        val client = ApiClient(serverUrl, token, http, { onUnauthorized(household.id, memberId) }, onConsentRefused)
         return withTimeoutOrNull(8_000) { runCatching { client.get<UnreadCount>("/api/users/me/unread").unread }.getOrNull() }
     }
 
@@ -458,23 +473,25 @@ class Session(
 
     /**
      * "Sign out": the active member only. Their session is closed on the
-     * server (best effort), their token dropped, what the app kept for them
-     * erased; the household stays on the device, back at the member picker.
-     * Not "Forget this household" ([disconnect]).
+     * server — now, or when it can next be reached ([closures]) — their token
+     * dropped, what the app kept for them erased; the household stays on the
+     * device, back at the member picker. Not "Forget this household"
+     * ([disconnect]).
      */
     suspend fun signOut() {
         val household = _state.value.current ?: return
         val memberId = household.activeMemberId ?: return
-        token(household.id, memberId)?.let { token ->
-            runCatching { withToken(household.serverUrl, token).send(HttpMethod.Post, "/api/auth/logout", buildJsonObject {}) }
-        }
+        token(household.id, memberId)?.let { closures.record(household.serverUrl, it) }
         putToken(household.id, memberId, null)
         onMemberGone?.invoke(household.id, memberId)
         setActive(household.id, null)
+        closures.flush()
     }
 
     /** The member's account is gone (deleted from My data): forget them on this device. */
     fun disconnectMember(householdId: String, memberId: String) {
+        // The server closed their sessions with the account; told all the same, at the next pass.
+        household(householdId)?.let { h -> token(householdId, memberId)?.let { closures.record(h.serverUrl, it) } }
         putToken(householdId, memberId, null)
         onMemberGone?.invoke(householdId, memberId)
         updateHousehold(householdId) { h ->
@@ -482,13 +499,13 @@ class Session(
         }
     }
 
-    /** Forget a household and its tokens; each session is closed on the server, best effort. */
+    /** Forget a household and its tokens; each session it held is closed on the server ([closures]). */
     suspend fun disconnect(householdId: String) {
         val household = household(householdId) ?: return
         for (member in household.members) {
             onMemberGone?.invoke(householdId, member.id)
             val token = token(householdId, member.id) ?: continue
-            runCatching { withToken(household.serverUrl, token).send(HttpMethod.Post, "/api/auth/logout", buildJsonObject {}) }
+            closures.record(household.serverUrl, token)
             putToken(householdId, member.id, null)
         }
         store.put("$prefix.pending.$householdId", null)
@@ -497,6 +514,7 @@ class Session(
             val rest = state.households.filterNot { it.id == householdId }
             state.copy(households = rest, currentId = if (state.currentId == householdId) rest.firstOrNull()?.id else state.currentId)
         }
+        closures.flush()
     }
 
     /** Sessions never expire: a 401 means revoked. Drop the token, back to the picker. */

@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,8 @@ fun IdentitySheet(session: Session, onDismiss: () -> Unit) {
     var forgetting by remember { mutableStateOf(false) }
     var invitingGuest by remember { mutableStateOf(false) }
     var connectingBrowser by remember { mutableStateOf(false) }
+    var reviewingAi by remember { mutableStateOf(false) }
+    val consent = eu.chezmaurice.carnet.LocalCarnetConsent.current
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -125,6 +128,8 @@ fun IdentitySheet(session: Session, onDismiss: () -> Unit) {
                 ActionRow("person", L("settings.disconnect")) { onDismiss(); scope.launch { session.signOut() } }
                 ActionRow("minus.circle", L("picker.disconnect"), tint = Color(0xFFC0392B)) { forgetting = true }
                 Section(L("privacy.section"))
+                // The answer about the AI providers, to read or change.
+                if (consent != null) ActionRow("server.rack", L("ai.consent.carnet.row")) { reviewingAi = true }
                 ActionRow("hand.raised", L("privacy.policy")) { uri.openUri("https://www.chezmaurice.eu/privacy.html") }
                 ActionRow("doc.text", L("privacy.terms")) { uri.openUri("https://www.chezmaurice.eu/terms.html") }
                 ActionRow("person", L("delete.confirm") + "…", tint = Color(0xFFC0392B)) { deleting = true }
@@ -137,6 +142,10 @@ fun IdentitySheet(session: Session, onDismiss: () -> Unit) {
     }
     if (invitingGuest) GuestInviteSheet(session) { invitingGuest = false }
     if (connectingBrowser) BrowserConnectDialog(session, household.serverUrl) { connectingBrowser = false }
+    if (reviewingAi && consent != null) {
+        LaunchedEffect(Unit) { consent.refresh() }
+        eu.chezmaurice.carnet.CarnetConsentScreen(consent) { reviewingAi = false }
+    }
     if (forgetting) ForgetHouseholdDialog(session, household) { forgetting = false; onDismiss() }
     if (deleting) DeleteAccount(session, onDismiss = { deleting = false }) { onDismiss() }
 }

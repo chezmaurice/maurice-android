@@ -23,6 +23,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -109,22 +111,47 @@ fun AiProvider.place(language: String): String? {
  * for every role, until the member answers, and again when a provider
  * appears that their yes does not cover. It cannot be dismissed: the answer
  * is yes or no.
+ *
+ * Carnet shows the same screen with its own words where they differ
+ * (`AIConsentView.swift` there): [footer] says where to change one's mind,
+ * [failed] what to say when the answer could not be recorded. With [onClose]
+ * the member opened it themselves, to read or change their answer: they may
+ * leave without answering again, and [currentAnswer] says what is on file.
  */
 @Composable
-fun AiConsentScreen(store: AiConsentStore, providers: List<AiProvider>, newProviders: List<AiProvider>, renewing: Boolean) {
+fun AiConsentScreen(
+    store: AiConsentStore, providers: List<AiProvider>, newProviders: List<AiProvider>, renewing: Boolean,
+    footer: String = L("ai.consent.footer"),
+    failed: String? = null,
+    currentAnswer: String? = null,
+    onClose: (() -> Unit)? = null,
+) {
     val theme = LocalMauriceTheme.current
     val accent = LocalAccent.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var notRecorded by remember { mutableStateOf(false) }
     fun decide(accept: Boolean) {
         busy = true
-        scope.launch { store.decide(accept); busy = false }
+        notRecorded = false
+        scope.launch {
+            val recorded = store.decide(accept)
+            busy = false
+            notRecorded = !recorded
+            if (recorded) onClose?.invoke()
+        }
     }
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+    Dialog(
+        onDismissRequest = { onClose?.invoke() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = onClose != null, dismissOnClickOutside = false),
+    ) {
         Box(Modifier.fillMaxSize().background(theme.bg).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+                if (onClose != null) TextButton(onClick = onClose, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
+                    Text(L("common.cancel"), color = theme.ink)
+                }
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 32.dp, bottom = 16.dp),
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = if (onClose != null) 8.dp else 32.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -133,17 +160,19 @@ fun AiConsentScreen(store: AiConsentStore, providers: List<AiProvider>, newProvi
                         if (renewing && newProviders.isNotEmpty()) {
                             Text(L("ai.consent.new_provider"), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = legible(accent, theme.isDark))
                         }
+                        if (currentAnswer != null) Text(currentAnswer, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = theme.ink)
                         Text(L("ai.consent.intro"), fontSize = 15.sp, color = theme.inkSoft, lineHeight = 21.sp)
                     }
                     AiProviderList(providers, highlighted = newProviders.map { it.id }.toSet())
                     AiDataList()
-                    Notes()
+                    Notes(footer)
                 }
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (notRecorded && failed != null) Text(failed, fontSize = 12.5.sp, color = theme.inkSoft, textAlign = TextAlign.Center)
                     Button(
                         onClick = { decide(true) }, enabled = !busy,
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
@@ -160,7 +189,7 @@ fun AiConsentScreen(store: AiConsentStore, providers: List<AiProvider>, newProvi
 }
 
 @Composable
-private fun Notes() {
+private fun Notes(footer: String) {
     val theme = LocalMauriceTheme.current
     val uri = LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -170,7 +199,7 @@ private fun Notes() {
             Text(L("ai.consent.accuracy"), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = theme.ink)
         }
         Text(L("ai.consent.local"), fontSize = 12.5.sp, color = theme.inkMute)
-        Text(L("ai.consent.footer"), fontSize = 12.5.sp, color = theme.inkMute)
+        Text(footer, fontSize = 12.5.sp, color = theme.inkMute)
         Text(
             L("ai.consent.privacy"), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = legible(LocalAccent.current, theme.isDark),
             modifier = Modifier.clickable { uri.openUri(PRIVACY_URL) },

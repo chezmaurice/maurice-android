@@ -20,7 +20,11 @@ fun HouseholdsRefresh(session: Session) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(session, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START) scope.launch { session.refreshHouseholds() }
+            if (event == Lifecycle.Event.ON_START) {
+                scope.launch { session.refreshHouseholds() }
+                // Signed out while offline: the sessions still to close are sent from here.
+                scope.launch { session.closures.flush() }
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }

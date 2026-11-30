@@ -23,8 +23,13 @@ import kotlinx.serialization.json.jsonPrimitive
  * `ShelfSupport.swift`.
  */
 object ShelfFixture {
+    /** Carnet's words (PARITY_LANG is English), read once: a refusal for want of AI consent is said in them. */
+    private val strings by lazy { kotlinx.coroutines.runBlocking { eu.chezmaurice.carnet.loadCarnetStrings("en") } }
+
+    /** As `CarnetApp` holds it: the server's refusal for want of AI consent is worded by Carnet (`CarnetConsent`). */
     fun session(member: String = "u1", token: String = "tok-u1", displayName: String = "Alice"): Session =
         MauriceFixture.session(prefix = "carnet", member = member, token = token, displayName = displayName)
+            .also { it.consentRefused = { strings("ai.consent.carnet.refused") } }
 
     fun garden(session: Session = session()): GardenApi = GardenApi(session.api()!!)
 

@@ -33,6 +33,7 @@ import androidx.compose.runtime.key
 import eu.chezmaurice.carnet.shelf.ShelfScreen
 import eu.chezmaurice.core.carnet.Positions
 import eu.chezmaurice.core.chat.ChatApi
+import eu.chezmaurice.core.consent.AiConsentStore
 import eu.chezmaurice.core.chat.ChatController
 import eu.chezmaurice.core.domains.DomainStore
 import eu.chezmaurice.core.domains.DomainsApi
@@ -52,6 +53,13 @@ import eu.chezmaurice.ui.LocalStrings
 import eu.chezmaurice.ui.MauriceThemeProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * The member's answer about the AI providers, as Carnet reads it
+ * (`AIConsentStore` in Carnet iOS). Not the Maurice screens' `LocalAiConsent`:
+ * the conversation Carnet borrows keeps behaving as it does there.
+ */
+val LocalCarnetConsent = staticCompositionLocalOf<AiConsentStore?> { null }
 
 /** The member's conversations with Maurice, as Carnet holds them. */
 val LocalChat = staticCompositionLocalOf<ChatController?> { null }
@@ -180,9 +188,13 @@ fun CarnetApp(session: Session) {
                                 val chat = remember(household.id, member.id) { ChatController(ChatApi(api), scope, member.id, client = api) }
                                 val domains = remember(household.id, member.id) { DomainStore(DomainsApi(api), scope) }
                                 LaunchedEffect(chat) { chat.probeDictation() }
+                                // The member's answer about the AI providers: no answer on file is a
+                                // no for the server, so it is asked before anything is refused.
+                                val consent = remember(household.id, member.id) { AiConsentStore(api) }
                                 CompositionLocalProvider(
                                     LocalApi provides api, LocalAccent provides LocalMauriceTheme.current.ink,
                                     LocalChat provides chat, LocalDomains provides domains,
+                                    LocalCarnetConsent provides consent,
                                     // A [[link]] opens the entry it names (`collection/locale/slug`): its page reads the rest.
                                     eu.chezmaurice.carnet.reading.LocalOpenWikiLink provides { link ->
                                         link.entryId?.split('/')?.takeIf { it.size == 3 }?.let { (collection, locale, slug) ->
@@ -199,6 +211,7 @@ fun CarnetApp(session: Session) {
                                         ShelfScreen(session, nav)
                                         eu.chezmaurice.carnet.share.ShareHost(nav, session)
                                         nav.stack.lastOrNull()?.let { route -> eu.chezmaurice.carnet.ui.FullScreen { RoutePage(session, nav, route) } }
+                                        CarnetConsent(session, consent)
                                     }
                                 }
                             }

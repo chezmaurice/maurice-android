@@ -34,6 +34,13 @@ class ApiError(
     val isUnknownRoute: Boolean get() = status == 404 && code == "unknown_route"
 
     /**
+     * A 403 that says the member has not agreed to send their data to an AI
+     * provider (`ai_consent_required`, as the error or as its code): nothing
+     * was sent.
+     */
+    val isConsentRefusal: Boolean get() = status == 403 && (code == "ai_consent_required" || message == "ai_consent_required")
+
+    /**
      * What the Maurice app shows of it, as iOS does (`APIError.server`'s
      * `errorDescription`): "[402] Spending limit reached.", "[500] Request
      * failed" when the server said nothing readable; the app's own words alone.
