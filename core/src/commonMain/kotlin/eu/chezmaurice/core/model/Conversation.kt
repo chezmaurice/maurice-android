@@ -103,6 +103,14 @@ data class ConversationEntry(
     val title: String = "",
     val image: String? = null,
     @SerialName("web_path") val webPath: String? = null,
+    /**
+     * For an article: the page it was saved from, its publication and its
+     * excerpt — what its card shows, and what the browser opens. Null for an
+     * entry with no page of origin (a book, a note), and from an older server.
+     */
+    val url: String? = null,
+    val site: String? = null,
+    val description: String? = null,
 )
 
 /** `GET /api/conversations/{id}`. */

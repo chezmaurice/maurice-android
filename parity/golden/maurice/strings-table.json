@@ -190,6 +190,7 @@
       "chat.dictate_stop" : "Diktat beenden",
       "chat.edit_maurice" : "Bereich bearbeiten",
       "chat.entry.in_context" : "Im Kontext",
+      "chat.entry.release" : "Aus dem Gespräch nehmen",
       "chat.error.busy" : "Maurice antwortet in dieser Unterhaltung bereits.",
       "chat.error.household_older" : "Ihr Maurice kann das noch nicht. Es kommt mit dem nächsten Update.",
       "chat.error.lost" : "Die Verbindung zu Maurice ist abgebrochen. Falls er fertig geantwortet hat, erscheint seine Antwort im Verlauf.",
@@ -1417,6 +1418,7 @@
       "chat.dictate_stop" : "Stop dictating",
       "chat.edit_maurice" : "Edit domain",
       "chat.entry.in_context" : "In context",
+      "chat.entry.release" : "Take out of the conversation",
       "chat.error.busy" : "Maurice is already answering in this conversation.",
       "chat.error.household_older" : "Your Maurice does not have this yet. It will come with its next update.",
       "chat.error.lost" : "The connection to Maurice was lost. If he finished answering, his reply will show up in the thread.",
@@ -2644,6 +2646,7 @@
       "chat.dictate_stop" : "Detener el dictado",
       "chat.edit_maurice" : "Editar dominio",
       "chat.entry.in_context" : "En contexto",
+      "chat.entry.release" : "Quitar de la conversación",
       "chat.error.busy" : "Maurice ya está respondiendo en esta conversación.",
       "chat.error.household_older" : "Su Maurice aún no tiene esta novedad. Llegará con su próxima actualización.",
       "chat.error.lost" : "Se perdió la conexión con Maurice. Si terminó de responder, su respuesta aparecerá en el hilo.",
@@ -3871,6 +3874,7 @@
       "chat.dictate_stop" : "Arrêter la dictée",
       "chat.edit_maurice" : "Modifier le domaine",
       "chat.entry.in_context" : "En contexte",
+      "chat.entry.release" : "Retirer de la conversation",
       "chat.error.busy" : "Maurice est déjà en train de répondre dans cette conversation.",
       "chat.error.household_older" : "Votre Maurice n’a pas encore reçu cette nouveauté. Elle arrivera avec sa prochaine mise à jour.",
       "chat.error.lost" : "La connexion avec Maurice a été perdue. S’il a fini de répondre, sa réponse apparaîtra dans le fil.",
@@ -5098,6 +5102,7 @@
       "chat.dictate_stop" : "Interrompi la dettatura",
       "chat.edit_maurice" : "Modifica dominio",
       "chat.entry.in_context" : "Nel contesto",
+      "chat.entry.release" : "Togli dalla conversazione",
       "chat.error.busy" : "Maurice sta già rispondendo in questa conversazione.",
       "chat.error.household_older" : "Il vostro Maurice non ha ancora questa novità. Arriverà con il prossimo aggiornamento.",
       "chat.error.lost" : "La connessione con Maurice è stata persa. Se ha finito di rispondere, la sua risposta comparirà nel filo.",
@@ -6325,6 +6330,7 @@
       "chat.dictate_stop" : "Dicteren stoppen",
       "chat.edit_maurice" : "Domein bewerken",
       "chat.entry.in_context" : "In context",
+      "chat.entry.release" : "Uit het gesprek halen",
       "chat.error.busy" : "Maurice is in dit gesprek al aan het antwoorden.",
       "chat.error.household_older" : "Uw Maurice heeft dit nog niet. Het komt met de volgende update.",
       "chat.error.lost" : "De verbinding met Maurice is verbroken. Als hij klaar was met antwoorden, verschijnt zijn antwoord in de draad.",
@@ -7552,6 +7558,7 @@
       "chat.dictate_stop" : "Parar o ditado",
       "chat.edit_maurice" : "Editar domínio",
       "chat.entry.in_context" : "No contexto",
+      "chat.entry.release" : "Retirar da conversa",
       "chat.error.busy" : "O Maurice já está a responder nesta conversa.",
       "chat.error.household_older" : "O seu Maurice ainda não tem esta novidade. Chegará com a próxima atualização.",
       "chat.error.lost" : "A ligação ao Maurice perdeu-se. Se ele tiver acabado de responder, a resposta aparecerá na conversa.",
@@ -8592,7 +8599,7 @@
     }
   },
   "source" : {
-    "commit" : "08626a0",
+    "commit" : "c4b7b9c",
     "repo" : "maurice"
   }
 }

@@ -88,6 +88,18 @@ internal fun rememberCarnetPlaceOpener(): (CarnetPlace) -> Unit {
  */
 @Composable
 fun rememberLinkOpener(store: ComposerStore?): (LinkCard) -> Unit {
+    val open = rememberCardOpener(store)
+    return { card -> open(card, null) }
+}
+
+/**
+ * The same choice for a card whose place in the member's Carnet is already
+ * known (the entry a conversation is held from): the browser or Carnet, with
+ * nothing to ask the server and nothing to save. A card with no address — a
+ * book, a series — opens in Carnet at once.
+ */
+@Composable
+fun rememberCardOpener(store: ComposerStore?): (LinkCard, CarnetPlace?) -> Unit {
     val theme = LocalMauriceTheme.current
     val accent = legible(LocalAccent.current, theme.isDark)
     val uri = LocalUriHandler.current
@@ -120,8 +132,9 @@ fun rememberLinkOpener(store: ComposerStore?): (LinkCard) -> Unit {
         text = { Text(L("table.carnet.failed"), color = theme.ink) },
         confirmButton = { TextButton(onClick = { failed = false }) { Text("OK", color = theme.ink) } },
     )
-    return { card ->
-        if (store == null) runCatching { uri.openUri(card.url) }
+    return { card, known ->
+        if (known != null) { if (card.url.isEmpty()) show(known) else choosing = Triple(card, false, known) }
+        else if (store == null) runCatching { uri.openUri(card.url) }
         else scope.launch {
             val (answered, place) = store.linkCarnetState(card.url)
             choosing = Triple(card, answered, place)

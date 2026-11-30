@@ -44,4 +44,16 @@ class LinkCardTest {
             state.cardsToSend("https://example.org/a et https://example.org/b", articles = listOf("https://autre.example/c")),
         )
     }
+
+    @Test fun aHeldEntrySaysWhereAnArticleCameFrom() {
+        val article = MauriceJson.decodeFromString(eu.chezmaurice.core.model.ConversationEntry.serializer(),
+            """{"ref":"articles/fr/dune","collection":"articles","title":"Dune","image":null,"web_path":"/fr/articles/dune",
+               "url":"https://example.org/dune","site":"Example","description":"Un désert."}""")
+        assertEquals("https://example.org/dune", article.url)
+        assertEquals("Example", article.site)
+        // A book, or an older server: no page of origin.
+        val book = MauriceJson.decodeFromString(eu.chezmaurice.core.model.ConversationEntry.serializer(), """{"ref":"books/fr/dune","collection":"books","title":"Dune"}""")
+        assertNull(book.url)
+        assertNull(book.description)
+    }
 }
