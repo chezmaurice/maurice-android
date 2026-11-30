@@ -1319,3 +1319,5 @@
 "event.removed.toyou" = "%@ ti ha tolto dalla conversazione";
 "event.left" = "%@ ha lasciato la conversazione";
 "event.left.you" = "Hai lasciato la conversazione";
+"table.failed.title" = "Non condiviso";
+"table.failed.message" = "«%@» non è stato messo sul tavolo. Resta solo per te; riprova tra poco.";

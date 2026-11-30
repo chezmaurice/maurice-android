@@ -31,6 +31,13 @@ data class ComposerState(
     val table: List<TableEntry> = emptyList(),
     /** The entry waiting for "Share with the room" or "Keep for me". */
     val askToShare: SearchEntry? = null,
+    /**
+     * The household's server answers for the table. A server from before it
+     * does not: then nothing is asked, and an item is kept as it always was.
+     */
+    val tableAvailable: Boolean = false,
+    /** A share that did not go through, by the item's title: said, and the item kept instead. */
+    val shareFailed: String? = null,
 ) {
     /** What Maurice actually loads: the domain's bundle and the member's items. */
     val displayTotal: Int get() = total + lockedWeight
@@ -77,7 +84,7 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
         val carried = conversationId == null && id != null && _state.value.items.isNotEmpty()
         conversationId = id
         if (carried) { edit { it }; return }
-        _state.update { it.copy(items = emptyList(), total = 0, over = false, tier = "light", table = emptyList(), askToShare = null) }
+        _state.update { it.copy(items = emptyList(), total = 0, over = false, tier = "light", table = emptyList(), askToShare = null, tableAvailable = false) }
         if (id == null) return
         load(id, withTable = true)
     }
@@ -96,7 +103,10 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
         scope.launch {
             edits.withLock {
                 val items = quietly { api.spec(id) }
-                if (withTable) quietly { api.table(id) }?.let { table -> if (conversationId == id) _state.update { it.copy(table = table) } }
+                if (withTable) {
+                    val table = quietly { api.table(id) }
+                    if (conversationId == id) _state.update { it.copy(table = table ?: it.table, tableAvailable = table != null) }
+                }
                 if (items == null || conversationId != id) return@withLock
                 _state.update { it.copy(items = items) }
                 reweigh()
@@ -132,7 +142,7 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
     fun add(e: SearchEntry) {
         val s = _state.value
         if (s.has(e.id) || s.onTable(e)) return
-        if (s.isRoom && conversationId != null) { _state.update { it.copy(askToShare = e) }; return }
+        if (s.isRoom && s.tableAvailable && conversationId != null) { _state.update { it.copy(askToShare = e) }; return }
         keep(e)
     }
 
@@ -163,15 +173,21 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
     /** "Share with the room": the entry goes on the table. */
     suspend fun share(e: SearchEntry) {
         _state.update { it.copy(askToShare = null) }
-        put(TrayItem.from(e))
+        if (put(TrayItem.from(e))) return
+        // Not lost: kept for the member, and they are told.
+        _state.update { it.copy(shareFailed = e.title) }
+        keep(e)
     }
+
+    /** The member has read that a share did not go through. */
+    fun dismissShareFailed() = _state.update { it.copy(shareFailed = null) }
 
     /**
      * Put one of the member's own items on the table: it leaves their own
      * context (the server moves it), so it is not loaded twice.
      */
     suspend fun shareOwn(item: TrayItem) {
-        if (!put(item)) return
+        if (!put(item)) { _state.update { it.copy(shareFailed = item.title) }; return }
         _state.update { s -> s.copy(items = s.items.filterNot { it.id == item.id }) }
         edits.withLock { reweigh() }
     }
@@ -186,8 +202,8 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
     fun loadTable() {
         val id = conversationId ?: return
         scope.launch {
-            val table = quietly { api.table(id) } ?: return@launch
-            if (conversationId == id) _state.update { it.copy(table = table) }
+            val table = quietly { api.table(id) }
+            if (conversationId == id) _state.update { it.copy(table = table ?: it.table, tableAvailable = table != null) }
         }
     }
 

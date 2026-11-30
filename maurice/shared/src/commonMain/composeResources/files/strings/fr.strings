@@ -1319,3 +1319,5 @@
 "event.removed.toyou" = "%@ vous a retiré de la conversation";
 "event.left" = "%@ a quitté la conversation";
 "event.left.you" = "Vous avez quitté la conversation";
+"table.failed.title" = "Pas partagé";
+"table.failed.message" = "« %@ » n’a pas pu être posé sur la table. Il est gardé pour vous ; réessayez dans un moment.";

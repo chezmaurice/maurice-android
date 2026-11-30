@@ -1319,3 +1319,5 @@
 "event.removed.toyou" = "%@ hat dich aus dem Gespräch entfernt";
 "event.left" = "%@ hat das Gespräch verlassen";
 "event.left.you" = "Du hast das Gespräch verlassen";
+"table.failed.title" = "Nicht geteilt";
+"table.failed.message" = "„%@“ konnte nicht auf den Tisch gelegt werden. Es bleibt für dich; versuch es gleich noch einmal.";

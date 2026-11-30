@@ -1320,3 +1320,5 @@
 "event.removed.toyou" = "%@ haalde je uit het gesprek";
 "event.left" = "%@ verliet het gesprek";
 "event.left.you" = "Je verliet het gesprek";
+"table.failed.title" = "Niet gedeeld";
+"table.failed.message" = "‘%@’ kon niet op tafel worden gelegd. Het blijft voor jou; probeer het zo opnieuw.";
