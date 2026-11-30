@@ -160,6 +160,22 @@
       "label" : "Using garden",
       "name" : "Using garden ×3"
     },
+    "tool: 'music__add' running=False ×1" : {
+      "label" : "Used music",
+      "name" : "Used music"
+    },
+    "tool: 'music__add' running=False ×3" : {
+      "label" : "Used music",
+      "name" : "Used music ×3"
+    },
+    "tool: 'music__add' running=True ×1" : {
+      "label" : "Using music",
+      "name" : "Using music"
+    },
+    "tool: 'music__add' running=True ×3" : {
+      "label" : "Using music",
+      "name" : "Using music ×3"
+    },
     "tool: 'plain_tool' running=False ×1" : {
       "label" : "Used plain_tool",
       "name" : "Used plain_tool"
@@ -192,22 +208,6 @@
       "label" : "Reading a page",
       "name" : "Reading a page ×3"
     },
-    "tool: 'music__add' running=False ×1" : {
-      "label" : "Used music",
-      "name" : "Used music"
-    },
-    "tool: 'music__add' running=False ×3" : {
-      "label" : "Used music",
-      "name" : "Used music ×3"
-    },
-    "tool: 'music__add' running=True ×1" : {
-      "label" : "Using music",
-      "name" : "Using music"
-    },
-    "tool: 'music__add' running=True ×3" : {
-      "label" : "Using music",
-      "name" : "Using music ×3"
-    },
     "tool: 'web_search' running=False ×1" : {
       "label" : "Searched the web",
       "name" : "Searched the web"
@@ -226,7 +226,7 @@
     }
   },
   "source" : {
-    "commit" : "cf5611b",
+    "commit" : "ddcb483",
     "repo" : "maurice"
   }
 }

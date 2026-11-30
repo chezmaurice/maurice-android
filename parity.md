@@ -6,16 +6,20 @@ over here. `scripts/ios-delta.sh` lists what has landed on iOS since.
 
 | iOS app | repo | ported up to |
 |---|---|---|
-| Maurice | `maurice-ios` | `cb0d040` |
-| Carnet | `carnet` | `5bca94b` |
+| Maurice | `maurice-ios` | `ddcb483` |
+| Carnet | `carnet` | `7dc8038` |
 
 Since 28 November 2026 the Apple app lives in `maurice-ios`, which starts from one snapshot
-(`53deece`). What iOS gained between the old repository's `2a703c9` and that snapshot was
-ported as it was asked for (the question pinned in the chat, the register of interventions,
-the sign-in fixes, the new-installation defaults…) but not counted commit by commit: a gap
-found there is a gap, not a choice. After the snapshot: `c96cd93` (My devices), `f072b24`
-(only a note's owner shares it, and takes someone out), `cb0d040` (conversation photos asked
-for with the member's session) are ported.
+(`53deece`); Carnet's public repository starts from one too (`f7bafbb`, 22 November). On
+30 November 2026 both were gone through commit by commit, the old repositories included —
+Maurice from `2a703c9` to the snapshot, Carnet from `5bca94b` to its own — and the two string
+tables compared key by key: what was missing is ported (below), what has no counterpart is
+listed with its reason, and one thing waits for a decision.
+
+**Waiting for a decision:** `56ab9ed` (Maurice), the toast that offers Carnet when it is not
+installed, after a first exchange. iOS opens the App Store's sheet; here it would be Play on
+`main` and a releases page on `foss`. Its words are in the table (`carnet_offer.*`), nothing
+shows them.
 
 ## How the pointer moves
 
@@ -38,6 +42,14 @@ for with the member's session) are ported.
 | `9587501` (Maurice) | The Mac's notification extension. |
 | `a90a4cc` (Maurice), `90b027d`, `c7420ef` (Carnet) | The Safari web extension and the Mac app's session handed to it; the iOS share extension's own plumbing. The "Connect a browser" code is ported. |
 | `cc5b99d` (Maurice), its StoreKit part | App Store purchases: Play Billing on `main`, no store on `foss`. Sign-up itself is ported. |
+| `ef01dd8` (Carnet) | A Keychain that refuses the token of a session just opened. Android's store never refuses: when its Keystore fails, the token is kept unsealed in the app's private preferences (`AndroidKeyValueStore`), and the member is signed in. |
+| `ddcb483` (Maurice) | *Report* and *Block* moved ahead of the system's Copy, Look Up, Translate… in a room message's edit menu. On Android they are the only two items of the message's own ⋯ menu. |
+| `fb6516c`, `f18b37f` (Carnet), `95ee5fa` (Maurice) | The Safari extension reading the Apple apps' session. |
+| `99582ae` (Carnet) | A shared file that is neither an EPUB nor a PDF: Android never took one (`CarnetShare.offerFile`), and had no upload screen to remove. |
+| `340a4de` (Carnet), `cb630bb`, `a57ecb3` (Maurice) | Screens, calls and words of the tools set aside: never ported (Carnet Android follows the shipped scope), and the `dossier` source kind leaves with the synced strings. |
+| `e51ddd2` (Carnet) | A cover that kept the previous book's picture: Compose keys the picture by its address (`Cover`). |
+| `475f9eb`, `559f0ea`, `d532b0a` (Maurice) | Mac-only faults. |
+| `browser.connect.which` (both) | "Safari needs no code: its extension comes with the app" — true of the Apple apps only; the help link beside it is ported. |
 
 ## Behind Carnet's full scope, not shipped on iOS either
 
@@ -69,6 +81,7 @@ here on purpose, or because the platform does.
 | HTTP | OkHttp repeats a request once by itself on a 408; URLSession does not. |
 | Carnet, *Talk with Maurice* | An answer with no conversation id: iOS shows Foundation's decoding sentence, Android "No conversation." |
 | Carnet, sharing the card | Android's share sheet takes one text with the card's link last; iOS hands the link as an item of its own. |
+| A household that moved, pinned key unusable | A pinned identity key that is not a key (empty, too short, not base64url): Android sees it before asking the new address anything; iOS asks for the proof, then fails to verify it. Neither follows. |
 | Domain glyphs | Android draws a domain's symbol from a fixed table (`ui/DomainGlyphs.kt`: the icons the night and the editor choose from); any other SF Symbol falls back to the closed book. |
 
 ## Ported in November 2026
@@ -126,3 +139,8 @@ here on purpose, or because the platform does.
 | iOS `DevicesView` (Maurice, 26 Nov 2026, branch `camera-purpose-string`, not yet on iOS main) | Settings → *My devices*: the member's sessions (`GET /api/me/sessions`), most recently used first — platform, app and version, model, last used (relative within a week on Android, a date on the desktop, which has no relative wording), *This device* — *Sign out* one (`DELETE /api/me/sessions/:id`, a 404 is no error) or all the others (`POST /api/me/sessions/close-others`), each confirmed. A device signed out returns to *Who's here?* with `picker.session_ended` in grey, not as an error. |
 | `f072b24`, `cb0d040` (maurice-ios) | A note's audience: only its owner sees the household to share it with and *Remove* beside each reader (`POST …/unshare`, confirmed); anyone else sees who reads it and `gardens.owner_shares_hint`. The household's pictures (`/api/images/…`) are asked for with the member's session — the app's Coil image loader adds it only for the household on screen's own origin (`HouseholdImages`), never for another address. |
 | iOS `ChatView` (Maurice, 21 Nov 2026, not yet committed on iOS: `pinQuestion`, `PinMarker`, `TurnTailSpacer`, `releasePinIfUnderFold`) | A question sent — every turn, a post to a room's people, one of the member's from another device — goes to the top of the thread with 8 dp of air, and the reply writes itself under it, then on under the fold: nothing moves. Room is kept after the end of the text so the question can sit there while the reply is short; it gives way point for point and is gone at the fold. Of a long question only its last third of a screen stays. The follow comes back only by the member's hand (finger, fling, wheel) taking the thread to the end of a text that has passed the fold, or by the round *↓* (36 dp, centred over the composer, `chat.scroll_to_end`), shown whenever the end is out of view; scrolling up stops it again; the end of a reply makes no jump for one who was not following. Opening a conversation lands on its end, following — except one that holds only the member's question. The thread is laid out from the top now (no more `reverseLayout`): a short one starts at the top, as on iOS (`chat/ThreadScroll.kt`, `chat/ChatThread.kt`). |
+| `d130b68` (Maurice) | A question that does not arrive is neither lost nor answered beside the point. The last question is held as not sent until the server is seen to hold it (`ChatController.unsent`): reading the thread again keeps it, the banner says it did not arrive (`chat.error.unsent`), and *Regenerate* under it reads the thread, then sends it — words and photos — if the server has not got it. A lost answer to a question that did arrive is followed instead. 30 s for the server's first word to a message (2 min with photos), 20 s to create a conversation or re-attach to a turn, a dictation's patience in proportion to its length. ⏹ while the conversation is still being created takes the question back to the field, as does a conversation that could not be created. |
+| `dc5bd9f`, `c659cf1` (Maurice) | One model for everyone. Settings → *Models* (the admin's): the household's model, changed among those it can call, with the recommended one a tap away; each other model offered to the whole household or to some members (`GET /api/admin/models`, `PUT …/offered`, `PUT …/:id/members`, `PATCH /api/admin/settings`). The model pill and the domain editor's model section appear only where there is a choice (the sections after it take its number). The member's models are read again when the app comes back; a choice the server refuses reads them again and says so (`chat.model_refused`). |
+| `1a5d46e`, `9399fa0` (Carnet) | Signing out closes the session on the server, also when offline — in both apps, which share `Session`: a session given up (sign-out, a household forgotten, an account deleted) is written down beside the tokens, closed with `POST /api/auth/logout`, and forgotten only on the server's own `{"ok": true}` or a 401; otherwise it is sent again each time the app comes to the front, for 90 days (`SessionClosures`). |
+| `9399fa0` (Carnet) | Carnet asks about the AI providers, as the Maurice app does and on its screen: read when a member arrives and when the app comes back, shown with no way round it while an answer is owed, after the "before you connect" notice; *AI providers* under Privacy in the member's sheet opens it again, with the answer on file and a way out. A `403 ai_consent_required` reads the answer again and is said in Carnet's sentence, in the conversation and the dictation too (`Session.consentRefused`). The Maurice app is unchanged. |
+| `browser.connect.help` (both, in the snapshots) | *Help with installing the extension* under the link to paste, in Maurice's and Carnet's "Connect a browser". |

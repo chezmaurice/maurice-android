@@ -53,19 +53,34 @@
     },
     "pinned key empty: nothing asked" : {
       "requests" : [
-
+        {
+          "auth" : null,
+          "method" : "GET",
+          "path" : "/api/health",
+          "proofLength" : 32
+        }
       ],
       "result" : false
     },
     "pinned key not base64url: nothing asked" : {
       "requests" : [
-
+        {
+          "auth" : null,
+          "method" : "GET",
+          "path" : "/api/health",
+          "proofLength" : 32
+        }
       ],
       "result" : false
     },
     "pinned key too short: nothing asked" : {
       "requests" : [
-
+        {
+          "auth" : null,
+          "method" : "GET",
+          "path" : "/api/health",
+          "proofLength" : 32
+        }
       ],
       "result" : false
     },
@@ -115,7 +130,7 @@
     }
   },
   "source" : {
-    "commit" : "cf5611b",
+    "commit" : "ddcb483",
     "repo" : "maurice"
   }
 }

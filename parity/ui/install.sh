@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build and install the apps the UI layer drives.
 #
-#   parity/ui/install.sh ios      # the iOS apps (../maurice/app, ../carnet as they are) on the parity simulator
+#   parity/ui/install.sh ios      # the iOS apps (../maurice-ios, ../carnet as they are) on the parity simulator
 #   parity/ui/install.sh android  # this repo's debug APKs on the emulator (adb's first device, or $ANDROID_SERIAL)
 #
 # Env: PARITY_SIM_NAME (default "Parity iPhone"), MAURICE_IOS, CARNET_IOS.
@@ -10,7 +10,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 main_checkout="$(cd "$(git -C "$repo" rev-parse --git-common-dir)/.." && pwd)"
 workspaces="$(dirname "$main_checkout")"
-MAURICE_IOS="${MAURICE_IOS:-$workspaces/maurice/app}"
+MAURICE_IOS="${MAURICE_IOS:-$workspaces/maurice-ios}"
 CARNET_IOS="${CARNET_IOS:-$workspaces/carnet}"
 export JAVA_HOME="${JAVA_HOME:-/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home}"
 adb="$HOME/Library/Android/sdk/platform-tools/adb"

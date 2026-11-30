@@ -89,6 +89,7 @@
   },
   {
    "name": "the key pinned is not a key",
+   "accepted": {"kind": "platform", "why": "A pinned key that is not one: Android sees it before asking the new address anything; iOS asks, then fails to verify. Neither follows."},
    "input": {
     "key": "not-a-key"
    },
@@ -106,6 +107,7 @@
   },
   {
    "name": "the key pinned is empty",
+   "accepted": {"kind": "platform", "why": "A pinned key that is not one: Android sees it before asking the new address anything; iOS asks, then fails to verify. Neither follows."},
    "input": {
     "key": ""
    },

@@ -9,7 +9,7 @@
 #   scripts/parity.sh --app maurice   # one app (maurice | carnet)
 #   scripts/parity.sh --only Class    # one Swift class / Kotlin test class
 #
-# Env: MAURICE_IOS (default ../maurice/app), CARNET_IOS (default ../carnet),
+# Env: MAURICE_IOS (default ../maurice-ios), CARNET_IOS (default ../carnet),
 # PARITY_PORT (47800), PARITY_SIM (udid; default: the simulator named
 # $PARITY_SIM_NAME, "Parity iPhone", created if missing — never one other
 # sessions use: the tests wipe its keychain and defaults), PARITY_LANG (en).
@@ -19,7 +19,7 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 # The iOS repos sit beside the main checkout, also when this runs in a worktree.
 main_checkout="$(cd "$(git -C "$repo" rev-parse --git-common-dir)/.." && pwd)"
 workspaces="$(dirname "$main_checkout")"
-export MAURICE_IOS="${MAURICE_IOS:-$workspaces/maurice/app}"
+export MAURICE_IOS="${MAURICE_IOS:-$workspaces/maurice-ios}"
 export CARNET_IOS="${CARNET_IOS:-$workspaces/carnet}"
 export PARITY_PORT="${PARITY_PORT:-47800}"
 export PARITY_ROOT="$repo/parity"
