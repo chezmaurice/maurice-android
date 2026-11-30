@@ -40,6 +40,13 @@ class ApiClient(
     val token: String?,
     val http: HttpClient = defaultHttpClient(),
     internal val onUnauthorized: () -> Unit = {},
+    /**
+     * Called when the server refuses a request for want of the member's
+     * consent to the AI providers (`403 ai_consent_required`): the app hears
+     * of it and may give the sentence to show in place of the server's answer
+     * (Carnet). Null, or a null answer: the refusal as the server said it.
+     */
+    internal val onConsentRefused: (() -> String?)? = null,
 ) {
     fun url(path: String): String = baseUrl.trimEnd('/') + path
 
@@ -62,10 +69,19 @@ class ApiClient(
             if (body != null) setBody(TextContent(MauriceJson.encodeToString(JsonElement.serializer(), body), ContentType.Application.Json))
             configure()
         }
-        if (!response.status.isSuccess()) throw response.toApiError().also {
+        if (!response.status.isSuccess()) throw failure(response).also {
             if (it.endsSession && authenticated && token != null) onUnauthorized()
         }
         return response
+    }
+
+    /** A refused response, as the app is to hear of it: a refusal for want of AI consent in the app's own words, when it has some. */
+    suspend fun failure(response: HttpResponse): ApiError {
+        val error = response.toApiError()
+        if (!error.isConsentRefusal) return error
+        val words = onConsentRefused?.invoke() ?: return error
+        // The app's own error (status 0): its words are shown alone.
+        return ApiError(0, words, code = "ai_consent_required")
     }
 
     suspend inline fun <reified T> get(path: String, authenticated: Boolean = true): T =

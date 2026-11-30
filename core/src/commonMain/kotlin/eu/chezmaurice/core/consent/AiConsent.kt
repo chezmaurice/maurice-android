@@ -103,12 +103,19 @@ class AiConsentStore(private val api: ApiClient) {
 
     fun review() { _state.value = _state.value.copy(reviewing = true) }
 
-    /** Accept (every provider shown, plus any already accepted) or decline. */
-    suspend fun decide(accept: Boolean) {
+    /** The member is done looking at the question they asked to see again. */
+    fun endReview() { _state.value = _state.value.copy(reviewing = false) }
+
+    /**
+     * Accept (every provider shown, plus any already accepted) or decline.
+     * False when the answer could not be recorded.
+     */
+    suspend fun decide(accept: Boolean): Boolean {
         val s = _state.value
         val ids = (s.providers.map { it.id } + s.record?.providers.orEmpty()).toSortedSet().toList()
-        put(if (accept) "accepted" else "declined", ids)
+        val recorded = put(if (accept) "accepted" else "declined", ids)
         _state.value = _state.value.copy(reviewing = false)
+        return recorded
     }
 
     /** Add one provider to an existing yes: the domain editor's question. */
@@ -118,14 +125,14 @@ class AiConsentStore(private val api: ApiClient) {
         put("accepted", ids)
     }
 
-    private suspend fun put(status: String, ids: List<String>) {
+    private suspend fun put(status: String, ids: List<String>): Boolean {
         val body = buildJsonObject {
             put("status", status)
             put("providers", JsonArray(ids.map(::JsonPrimitive)))
         }
-        runCatching {
+        return runCatching {
             api.decode<AiConsentAnswer>(api.send(io.ktor.http.HttpMethod.Put, "/api/me/ai-consent", body))
-        }.onSuccess { _state.value = _state.value.copy(answer = it, loaded = true) }
+        }.onSuccess { _state.value = _state.value.copy(answer = it, loaded = true) }.isSuccess
     }
 
     companion object {
