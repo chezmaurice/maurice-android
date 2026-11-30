@@ -2,6 +2,7 @@ package eu.chezmaurice.core.composer
 
 import eu.chezmaurice.core.model.CarnetPlace
 import eu.chezmaurice.core.model.CarnetState
+import eu.chezmaurice.core.model.LinkCard
 import eu.chezmaurice.core.model.TableEntry
 import eu.chezmaurice.core.net.ApiClient
 import io.ktor.http.HttpMethod
@@ -182,6 +183,23 @@ class ComposerApi(private val api: ApiClient) {
      */
     suspend fun addTableItemToCarnet(conversationId: String, key: String): CarnetPlace? =
         api.post<CarnetState>("/api/v1/composer/context/$conversationId/table/${tableKeyPath(key)}/carnet").inCarnet
+
+    // ── Link cards ─────────────────────────────────────────
+
+    /** The card of an address, read by the household's server (400 when it is not an http(s) address). */
+    suspend fun linkCard(url: String): LinkCard =
+        api.post("/api/v1/links/preview", buildJsonObject { put("url", url) }, timeoutMillis = 20_000)
+
+    /** Whether the member has this page in their Carnet. */
+    suspend fun linkCarnetState(url: String): CarnetPlace? =
+        api.get<CarnetState>("/api/v1/links/carnet?url=${tableKeyPath(url)}").inCarnet
+
+    /** Save the page to the member's Carnet: where it now is (201), or already was (409 `already`). */
+    suspend fun addLinkToCarnet(url: String): CarnetPlace? = try {
+        api.post<CarnetState>("/api/v1/links/carnet", buildJsonObject { put("url", url) }, timeoutMillis = 45_000).inCarnet
+    } catch (e: eu.chezmaurice.core.net.ApiError) {
+        if (e.status == 409) linkCarnetState(url) else throw e
+    }
 
     /** ISO 8601 with its zone, with or without fractions: what iOS reads as a date; anything else is none. */
     @OptIn(kotlin.time.ExperimentalTime::class)

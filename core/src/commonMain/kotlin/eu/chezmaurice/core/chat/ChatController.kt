@@ -174,6 +174,7 @@ class ChatController(
         val message: Message,
         val text: String,
         val images: List<String>,
+        val links: List<eu.chezmaurice.core.model.LinkCard>,
         val mauriceId: String?,
         /** The server's messages known when it was sent: a message of the member's that is not among them is this question, arrived. */
         val before: Set<String>,
@@ -679,6 +680,8 @@ class ChatController(
          * composer.
          */
         onNotSent: () -> Unit = {},
+        /** The cards the composer drew for the addresses in [text]: shown at once, read again by the server. */
+        links: List<eu.chezmaurice.core.model.LinkCard> = emptyList(),
     ) {
         if (text.isBlank() && images.isEmpty()) return
         if (summon && (_state.value.turnRunning || _live.value != null)) return
@@ -687,20 +690,24 @@ class ChatController(
             role = "user",
             content = (images.map { "![photo](pending)" } + text).joinToString("\n\n").trim(),
             authorId = memberId,
+            links = links.ifEmpty { null },
         )
+        val urls = links.map { it.url }
         if (!summon) {
-            // A word to the people of the room: no turn, and Maurice's reply,
-            // if one is under way, goes on undisturbed.
-            val id = _state.value.activeId ?: return
+            // A word to the people of the room — or a page shared into a new
+            // conversation, put there as its card: no turn, and Maurice's
+            // reply, if one is under way, goes on undisturbed.
             _state.update { it.copy(messages = it.messages + optimistic, error = null) }
             scope.launch {
                 try {
-                    api.send(id, text, mauriceId, summon = false, images = images)
+                    val id = _state.value.activeId ?: openConversation(mauriceId)
+                    api.send(id, text, mauriceId, summon = false, images = images, links = urls)
                     // The stored copy replaces the optimistic one over the room socket;
                     // without a socket, read the thread again.
                     if (roomSocket == null) report { reload(id) }
                 } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                     _state.update { s -> s.copy(messages = s.messages.filterNot { it.id == optimistic.id }) }
+                    onNotSent()
                     fail(e)
                 }
             }
@@ -716,7 +723,7 @@ class ChatController(
         val known = _state.value.activeId
         // Until the server is seen to hold it, the question is the app's to keep:
         // ⏹ before the request left must not take it off the page either.
-        if (known != null) unsent = UnsentQuestion(known, optimistic, text, images, mauriceId, before)
+        if (known != null) unsent = UnsentQuestion(known, optimistic, text, images, links, mauriceId, before)
         // Busy from here: creating the conversation can take as long as the
         // network lets it. ⏹ during that wait takes the question back.
         else opening = {
@@ -725,11 +732,7 @@ class ChatController(
         }
         turn = scope.launch {
             val id = try {
-                _state.value.activeId ?: api.create(mauriceId).also { created ->
-                    _state.update { s -> s.copy(activeId = created.id, armedMauriceId = null, conversations = listOf(created) + s.conversations) }
-                    watchRoom(created.id)
-                    onCreated?.invoke(created.id)
-                }.id
+                _state.value.activeId ?: openConversation(mauriceId)
             } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                 // Not created: the message was never sent, it does not stay on the
                 // page — it goes back in the composer.
@@ -738,13 +741,22 @@ class ChatController(
                 fail(e); return@launch
             }
             opening = null
-            if (known == null) unsent = UnsentQuestion(id, optimistic, text, images, mauriceId, before)
-            sendQuestion(id, text, mauriceId, images)
+            if (known == null) unsent = UnsentQuestion(id, optimistic, text, images, links, mauriceId, before)
+            sendQuestion(id, text, mauriceId, images, urls)
         }
     }
 
-    private suspend fun sendQuestion(id: String, text: String, mauriceId: String?, images: List<String>) = runTurn(id) {
-        when (val start = api.send(id, text, mauriceId, images = images)) {
+    /** The blank page becomes a conversation: created, on screen, its context carried over. */
+    private suspend fun openConversation(mauriceId: String?): String {
+        val created = api.create(mauriceId)
+        _state.update { s -> s.copy(activeId = created.id, armedMauriceId = null, conversations = listOf(created) + s.conversations) }
+        watchRoom(created.id)
+        onCreated?.invoke(created.id)
+        return created.id
+    }
+
+    private suspend fun sendQuestion(id: String, text: String, mauriceId: String?, images: List<String>, links: List<String> = emptyList()) = runTurn(id) {
+        when (val start = api.send(id, text, mauriceId, images = images, links = links)) {
             is TurnStart.Streaming -> start.events
             TurnStart.Posted -> null
         }
@@ -780,7 +792,7 @@ class ChatController(
                 if (_state.value.activeId != id) { clearTurn(); return@launch }
                 when {
                     // Not there: this is the sending of it.
-                    unsent != null -> sendQuestion(id, question.text, question.mauriceId, question.images)
+                    unsent != null -> sendQuestion(id, question.text, question.mauriceId, question.images, question.links.map { it.url })
                     // It had arrived, and was answered while we were not looking:
                     // the reply is on screen now, there is nothing to play again.
                     _state.value.messages.lastOrNull()?.role != "user" -> clearTurn()

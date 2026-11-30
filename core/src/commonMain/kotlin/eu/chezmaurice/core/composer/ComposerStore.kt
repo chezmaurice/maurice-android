@@ -1,5 +1,6 @@
 package eu.chezmaurice.core.composer
 
+import eu.chezmaurice.core.model.LinkCard
 import eu.chezmaurice.core.model.TableEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,10 @@ data class ComposerState(
     val tableAvailable: Boolean = false,
     /** A share that did not go through, by the item's title: said, and the item kept instead. */
     val shareFailed: String? = null,
+    /** The link cards read so far, by the address as written. */
+    val linkCards: Map<String, LinkCard> = emptyMap(),
+    /** Addresses whose card the member took back from the message being written. */
+    val dismissedLinks: Set<String> = emptySet(),
 ) {
     /** What Maurice actually loads: the domain's bundle and the member's items. */
     val displayTotal: Int get() = total + lockedWeight
@@ -50,6 +55,15 @@ data class ComposerState(
     fun has(entryId: String) = items.any { it.id == entryId }
 
     fun onTable(e: SearchEntry) = table.any { it.key == tableKey(e.type, e.rawId) }
+
+    /**
+     * The cards a message goes with: the addresses in its text not taken
+     * back, then the articles shared into it — read ones as read, the others
+     * by their site's name.
+     */
+    fun cardsToSend(text: String, articles: List<String> = emptyList()): List<LinkCard> =
+        (LinkCard.linksIn(text).filterNot { it in dismissedLinks } + articles).distinct().take(LinkCard.MAX)
+            .map { linkCards[it] ?: LinkCard.bare(it) }
 }
 
 /** An item's key on a room's table: `<type>:<id>`. */
@@ -219,6 +233,41 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
         val id = conversationId ?: return null
         return quietly { api.carnetState(id, key) }
     }
+
+    // ── Link cards ─────────────────────────────────────────
+    // An address in the field gets its card under it, as in a messaging app;
+    // the household's server reads it. A card taken back with its ✕ is not
+    // sent; the text keeps the address.
+
+    private val linkLoading = mutableSetOf<String>()
+
+    /** Ask for the card of every address in the text not read yet. */
+    fun previewLinks(text: String) {
+        for (url in LinkCard.linksIn(text)) {
+            if (url in _state.value.linkCards || !linkLoading.add(url)) continue
+            scope.launch {
+                linkCard(url)
+                linkLoading.remove(url)
+            }
+        }
+    }
+
+    /** The card of one address, kept for the composer; null when the server could not be asked. */
+    suspend fun linkCard(url: String): LinkCard? =
+        quietly { api.linkCard(url) }?.also { card -> _state.update { it.copy(linkCards = it.linkCards + (url to card)) } }
+
+    /** The ✕ of a card in the composer: this message goes without it. */
+    fun dismissLink(url: String) = _state.update { it.copy(dismissedLinks = it.dismissedLinks + url) }
+
+    /** The message left: the next one starts with every card again. */
+    fun linksSent() = _state.update { it.copy(dismissedLinks = emptySet()) }
+
+    /** Whether the member has this page in their Carnet; the pair's first is false when the server could not say. */
+    suspend fun linkCarnetState(url: String): Pair<Boolean, eu.chezmaurice.core.model.CarnetPlace?> =
+        try { true to api.linkCarnetState(url) } catch (e: CancellationException) { throw e } catch (_: Throwable) { false to null }
+
+    /** Save the page to the member's Carnet; where it now is, or null when it could not be. */
+    suspend fun addLinkToCarnet(url: String): eu.chezmaurice.core.model.CarnetPlace? = quietly { api.addLinkToCarnet(url) }
 
     /** "Add to your Carnet": where the entry now is in the member's Carnet, or null when it could not be added. */
     suspend fun addToCarnet(key: String): eu.chezmaurice.core.model.CarnetPlace? {

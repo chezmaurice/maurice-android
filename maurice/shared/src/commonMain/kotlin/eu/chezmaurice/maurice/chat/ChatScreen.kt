@@ -1,5 +1,6 @@
 package eu.chezmaurice.maurice.chat
 
+import eu.chezmaurice.core.model.LinkCard
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
 import eu.chezmaurice.core.model.before
@@ -335,8 +336,10 @@ fun ChatScreen(
             readArticle = controller::readArticle,
             room = state.participants.size > 1,
             accent = hexColor(member.avatarColor),
-            onPost = { text, images, _ -> scroll.sent(); controller.send(text, images = images, summon = false) },
-            onSend = { text, images, takeBack -> scroll.sent(); controller.send(text, images = images, onNotSent = takeBack) },
+            onPost = { text, images, links, _ -> scroll.sent(); controller.send(text, images = images, summon = false, links = links) },
+            onSend = { text, images, links, takeBack -> scroll.sent(); controller.send(text, images = images, onNotSent = takeBack, links = links) },
+            onShareArticle = { text, links -> scroll.sent(); controller.send(text, summon = false, links = links) },
+            serverUrl = household.serverUrl,
             onStop = controller::stop,
             modelPill = { ModelPill(state.mauriceId, enabled = !state.turnRunning) },
             onAddContext = if (composer != null) ({ trayOpen = true; addingContext = true }) else null,
@@ -431,7 +434,7 @@ private fun MessageRow(
         val blocks = message.data.orEmpty()
         Column(COLUMN.padding(vertical = 10.dp)) {
             TurnSummaryLine(trail, blocks, serverUrl, running = false)
-            MessagePieces(withoutReviewFooter(message.content, blocks), serverUrl, theme.surface)
+            MessagePieces(remember(message.content, blocks) { Snippet.pieces(withoutReviewFooter(message.content, blocks)) }, serverUrl, theme.surface)
             val cards = blocks.answerCards()
             if (cards.isNotEmpty()) AnswerCards(cards, serverUrl, accent, onSend = onSendText, decideFact = decideFact)
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -456,21 +459,32 @@ private fun MessageRow(
         // As on iOS: every human's message sits on the right; Maurice's reply
         // is the text on the page. In a room the sender is named above.
         Column(COLUMN.padding(vertical = 6.dp), horizontalAlignment = Alignment.End) {
-            Column(
+            // The addresses of the message drawn as cards: they stand after the
+            // bubble, on its side, and the shared article they stand for leaves its text.
+            val links = message.links.orEmpty()
+            val carded = remember(links) { links.map { it.url }.toSet() }
+            val pieces = remember(message.content, carded) { Snippet.pieces(message.content).withoutCarded(carded) }
+            val name: @Composable () -> Unit = {
+                if (author != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(author.displayName, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = legible(hexColor(author.avatarColor), theme.isDark))
+                    if (!mine) SafetyMenu(author.displayName, onReport, onBlock)
+                }
+            }
+            // A message that is only an article its card covers has no bubble: the card, under its author's name.
+            if (pieces.isEmpty() && links.isNotEmpty()) name()
+            else Column(
                 Modifier.widthIn(max = 560.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(theme.surface)
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                if (author != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(author.displayName, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = legible(hexColor(author.avatarColor), theme.isDark))
-                        if (!mine) SafetyMenu(author.displayName, onReport, onBlock)
-                    }
-                    Spacer(Modifier.size(2.dp))
-                }
+                if (author != null) { name(); Spacer(Modifier.size(2.dp)) }
                 // What was pasted or shared rides as cards, as it did in the composer.
-                MessagePieces(message.content, serverUrl, theme.bg)
+                MessagePieces(pieces, serverUrl, theme.bg)
+            }
+            if (links.isNotEmpty()) {
+                val openLink = eu.chezmaurice.maurice.composer.rememberLinkOpener(LocalComposer.current)
+                for (card in links) eu.chezmaurice.maurice.composer.LinkCardView(card, serverUrl, modifier = Modifier.padding(top = 6.dp)) { openLink(card) }
             }
             // No reply followed (an error, a stop before any word): play the turn again.
             if (onReplay != null) {
@@ -493,8 +507,7 @@ private fun MessageRow(
  * as ReplyDocument draws them.
  */
 @Composable
-private fun MessagePieces(content: String, serverUrl: String, cardBackground: Color) {
-    val pieces = remember(content) { Snippet.pieces(content) }
+private fun MessagePieces(pieces: List<Piece>, serverUrl: String, cardBackground: Color) {
     val uri = LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (piece in pieces) when (piece) {
@@ -511,6 +524,10 @@ private fun MessagePieces(content: String, serverUrl: String, cardBackground: Co
         }
     }
 }
+
+/** A message's pieces without the shared articles a link card stands for (`linkCardURLs` in `ReplyText`). */
+internal fun List<Piece>.withoutCarded(urls: Set<String>): List<Piece> =
+    if (urls.isEmpty()) this else filterNot { it is Piece.Card && (it.snippet as? Snippet.Article)?.url in urls }
 
 /**
  * The lines of a room that are not messages — "Anna put « Allotment » on the
@@ -734,6 +751,9 @@ private fun activityLabel(streaming: Streaming): String? {
     }
 }
 
+/** What leaves the composer: the words, the photos (data URIs), the link cards, and what to call if it did not go. */
+private typealias Outgoing = (String, List<String>, List<LinkCard>, () -> Unit) -> Unit
+
 @Composable
 private fun Composer(
     /** False after a no to the AI providers: nothing is sent to Maurice. */
@@ -744,9 +764,12 @@ private fun Composer(
     readArticle: suspend (String, String?) -> Snippet.Article,
     room: Boolean,
     accent: Color,
-    /** The words, the photos, and what to call if they did not go: they come back to the field. */
-    onPost: (String, List<String>, () -> Unit) -> Unit,
-    onSend: (String, List<String>, () -> Unit) -> Unit,
+    /** The words, the photos, the link cards, and what to call if they did not go: they come back to the field. */
+    onPost: Outgoing,
+    onSend: Outgoing,
+    /** A page shared from another app, read: it goes into the thread as its card, Maurice silent. */
+    onShareArticle: (String, List<LinkCard>) -> Unit = { _, _ -> },
+    serverUrl: String = "",
     onStop: () -> Unit,
     /** The model of the conversation's Maurice, switchable. */
     modelPill: @Composable () -> Unit = {},
@@ -776,6 +799,16 @@ private fun Composer(
     var snippets by remember { mutableStateOf(listOf<Snippet>()) }
     var readingArticle by remember { mutableStateOf<String?>(null) }
 
+    // An address written in the field gets its card under it, once the typing
+    // pauses: the household's server reads the page.
+    val linkStore = LocalComposer.current
+    val linkState = linkStore?.state?.collectAsState()?.value
+    LaunchedEffect(text) {
+        if (linkStore == null || LinkCard.linksIn(text).isEmpty()) return@LaunchedEffect
+        delay(400)
+        linkStore.previewLinks(text)
+    }
+
     // A share from another app lands here: its page read as an article, its
     // text in the field (or as a card if long), its photos attached.
     val shared by ShareInbox.pending.collectAsState()
@@ -789,10 +822,15 @@ private fun Composer(
                 val ready = withContext(Dispatchers.Default) { draft.images.mapNotNull(::normalizeToJpeg) }
                 photos = (photos + ready).take(PhotoSize.MAX_PHOTOS)
             }
+            // A page: read, then put straight into the thread as its card —
+            // Maurice silent, its text there for the question that follows.
             draft.url?.let { url ->
                 readingArticle = draft.title ?: url
-                snippets = snippets + readArticle(url, draft.title)
+                val article = readArticle(url, draft.title)
+                val address = article.url.ifEmpty { url }
+                val card = linkStore?.linkCard(address) ?: LinkCard.bare(address)
                 readingArticle = null
+                onShareArticle(Snippet.compose("", listOf(article)), listOf(card))
             }
         }
     }
@@ -825,17 +863,21 @@ private fun Composer(
     var recording by remember { mutableStateOf(false) }
     var transcribing by remember { mutableStateOf(false) }
     // Send pressed while the words are on their way: send once they are in.
-    var sendAfterTranscript by remember { mutableStateOf<((String, List<String>, () -> Unit) -> Unit)?>(null) }
+    var sendAfterTranscript by remember { mutableStateOf<Outgoing?>(null) }
     DisposableEffect(Unit) { onDispose { recorder.cancel() } }
 
     val canSend = text.isNotBlank() || photos.isNotEmpty() || snippets.isNotEmpty()
-    fun submit(to: (String, List<String>, () -> Unit) -> Unit) {
+    fun submit(to: Outgoing) {
         if (transcribing) { sendAfterTranscript = to; return }
         if (!canSend || readingArticle != null) return
         val typed = text
         val attached = photos
         val cards = snippets
-        to(Snippet.compose(text.trim(), snippets), photos.map(PhotoSize::dataUri)) {
+        // The cards of the addresses written, less those taken back; an article
+        // still riding as a snippet goes with its own.
+        val linkCards = linkState?.cardsToSend(text, snippets.filterIsInstance<Snippet.Article>().map { it.url }.filter { it.isNotEmpty() }).orEmpty()
+        linkStore?.linksSent()
+        to(Snippet.compose(text.trim(), snippets), photos.map(PhotoSize::dataUri), linkCards) {
             // Not sent — no conversation could be made for it, or ⏹ came first:
             // the question goes back in the field, unless another has been
             // started there meanwhile.
@@ -966,6 +1008,20 @@ private fun Composer(
                     true
                 },
             )
+            // The cards of the addresses written, under the text: what the message
+            // will go with. The ✕ takes one back from this message; the address stays.
+            if (linkState != null) for (url in LinkCard.linksIn(text)) {
+                if (url in linkState.dismissedLinks) continue
+                val card = linkState.linkCards[url] ?: continue
+                Box(Modifier.padding(top = 6.dp)) {
+                    eu.chezmaurice.maurice.composer.LinkCardView(card, serverUrl, coverHeight = 130.dp)
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape)
+                            .background(theme.ink.copy(alpha = 0.7f)).clickable { linkStore.dismissLink(url) },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Default.Close, null, tint = theme.bg, modifier = Modifier.size(12.dp)) }
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 // One + for everything that adds to the turn: a photo, context, the conversation's tools.
                 Box {

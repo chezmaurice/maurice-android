@@ -86,6 +86,11 @@ data class Message(
     @SerialName("maurice_id") val mauriceId: String? = null,
     val data: List<DataBlock>? = null,
     val usage: TurnUsage? = null,
+    /**
+     * The link cards a member's message was sent with: an address written in
+     * it, a page shared from another app. Null from a server that draws none.
+     */
+    val links: List<LinkCard>? = null,
     @SerialName("created_at") val createdAt: String = "",
 ) {
     val isAssistant: Boolean get() = role == "assistant"

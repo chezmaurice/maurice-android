@@ -153,6 +153,8 @@ class ChatApi(private val api: ApiClient) {
         summon: Boolean = true,
         images: List<String> = emptyList(),
         regenerate: Boolean = false,
+        /** The addresses the composer drew a card for: the server reads each and keeps its card with the message. */
+        links: List<String> = emptyList(),
     ): TurnStart {
         val body = JsonObject(buildMap {
             put("content", JsonPrimitive(content))
@@ -163,6 +165,7 @@ class ChatApi(private val api: ApiClient) {
                 images.size > 1 -> put("images", JsonArray(images.map(::JsonPrimitive)))
             }
             if (regenerate) put("regenerate", JsonPrimitive(true))
+            if (links.isNotEmpty()) put("links", JsonArray(links.map(::JsonPrimitive)))
         })
         if (!summon) {
             api.send(HttpMethod.Post, "/api/conversations/$conversationId/messages", body)
