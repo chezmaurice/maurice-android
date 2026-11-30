@@ -1,5 +1,6 @@
 package eu.chezmaurice.maurice.chat
 
+import androidx.compose.foundation.combinedClickable
 import eu.chezmaurice.core.model.LinkCard
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
@@ -221,7 +222,8 @@ fun ChatScreen(
                 state.loadingMessages -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), color = theme.inkMute, strokeWidth = 2.dp)
                 // A room whose only lines are events (someone added, an item put on
                 // the table) is a thread already, not the empty page.
-                state.messages.isEmpty() && state.lines.isEmpty() && !hasLive -> {
+                // So is a conversation held from an entry: its card heads the thread.
+                state.messages.isEmpty() && state.lines.isEmpty() && state.activeEntry == null && !hasLive -> {
                     // A conversation of a domain or a companion greets with it; it is
                     // armed before the first send, bound after.
                     val bound = LocalDomains.current?.state?.collectAsState()?.value?.row(state.mauriceId)
@@ -234,17 +236,31 @@ fun ChatScreen(
                     messages = state.messages,
                     memberId = member.id,
                     turnLive = hasLive || state.turnRunning,
-                    rowsAfter = (if (hasLive || state.othersSummoned) 1 else 0) + (if (state.messages.isEmpty() && state.lines.isNotEmpty()) 1 else 0),
+                    rowsAfter = (if (hasLive || state.othersSummoned) 1 else 0) + (if (state.messages.isEmpty() && (state.lines.isNotEmpty() || state.activeEntry != null)) 1 else 0),
                 ) {
                     // What happened in the room besides what was said, each line where
                     // its date puts it: inside the row of the message it comes before
                     // (after the last one, for the newest), so the rows stay the messages.
                     val openTable: () -> Unit = { trayOpenRequest += 1 }
-                    if (state.messages.isEmpty() && state.lines.isNotEmpty()) item(key = "lines") {
+                    // Held from a garden entry (Carnet's Maurice button): the entry's
+                    // card heads the thread, its subject, and stays there. Before
+                    // anything is said, a long press lets it go.
+                    val head: @Composable () -> Unit = {
+                        state.activeEntry?.let { entry ->
+                            val tray = LocalComposer.current
+                            HeldEntryCard(entry, household.serverUrl, onRelease = if (state.messages.isEmpty()) ({
+                                // The conversation is then held from nothing, and the fiche leaves its context.
+                                blockScope.launch { if (controller.releaseEntry()) tray?.reload() }
+                            }) else null)
+                        }
+                    }
+                    if (state.messages.isEmpty() && (state.lines.isNotEmpty() || state.activeEntry != null)) item(key = "lines") {
+                        head()
                         RoomLines(state.lines, member.id, household.serverUrl, openTable)
                     }
                     itemsIndexed(state.messages, key = { _, it -> it.id }) { index, message ->
                         val last = message.id == state.messages.lastOrNull()?.id
+                        if (index == 0) head()
                         RoomLines(state.lines.before(index, state.messages), member.id, household.serverUrl, openTable)
                         MessageRow(
                             message, household.serverUrl, mine = message.authorId == member.id,
@@ -304,11 +320,6 @@ fun ChatScreen(
         var showTools by remember { mutableStateOf(false) }
         val composerState = composer?.state?.collectAsState()?.value
         val hasContext = composerState?.hasContext == true
-        // The entry a new conversation is held from (Carnet's Maurice
-        // button), until the first message: shown in the bubble as a paste is.
-        val heldEntry = state.activeEntry?.takeIf { state.messages.isEmpty() && state.activeId != null }
-        val heldInContext = heldEntry != null &&
-            composerState?.items.orEmpty().any { it.type == ItemType.Fiche && it.rawId == "${heldEntry.ref}-fiche" }
         val releaseScope = rememberCoroutineScope()
         // + → Files: anything the device holds, as iOS's importer takes any item.
         val pickFile = rememberFilePicker(multiple = false, mimeTypes = emptyList()) { files ->
@@ -346,11 +357,6 @@ fun ChatScreen(
             onOpenTools = if (composer != null && state.activeId != null) ({ showTools = true }) else null,
             onAddFile = if (composer != null) pickFile else null,
             hasContext = hasContext,
-            heldEntry = heldEntry,
-            heldInContext = heldInContext,
-            // Taken off like a paste: the conversation is then held from
-            // nothing, and the fiche leaves its context.
-            onReleaseEntry = { releaseScope.launch { if (controller.releaseEntry()) composer?.reload() } },
             trayOpen = trayOpen,
             onToggleTray = { trayOpen = !trayOpen },
             onSent = { trayOpen = false },
@@ -568,6 +574,39 @@ private fun RoomLines(lines: List<RoomLine>, memberId: String, serverUrl: String
 }
 
 /**
+ * The garden entry a conversation is held from (Carnet's Maurice button), at
+ * the head of its thread (`HeldEntryCard`): the conversation's subject, drawn
+ * as a link's card, on the member's side. Tapped: Carnet — or, for an
+ * article, a choice between the page in the browser and Carnet. [onRelease],
+ * before anything is said: a long press takes it out of the conversation.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun HeldEntryCard(entry: ConversationEntry, serverUrl: String, onRelease: (() -> Unit)?) {
+    val card = LinkCard(
+        url = entry.url.orEmpty(), title = entry.title,
+        site = entry.site ?: L("suggest.kind.${entry.collection}"),
+        description = entry.description.orEmpty(), image = entry.image,
+    )
+    val open = eu.chezmaurice.maurice.composer.rememberCardOpener(LocalComposer.current)
+    val place = eu.chezmaurice.core.model.CarnetPlace(entry.ref, entry.webPath)
+    var menu by remember { mutableStateOf(false) }
+    Column(COLUMN.padding(vertical = 6.dp), horizontalAlignment = Alignment.End) {
+        Box(
+            Modifier.clip(RoundedCornerShape(14.dp)).combinedClickable(
+                onClick = { open(card, place) },
+                onLongClick = if (onRelease != null) ({ menu = true }) else null,
+            ),
+        ) {
+            eu.chezmaurice.maurice.composer.LinkCardView(card, serverUrl)
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(L("chat.entry.release")) }, onClick = { menu = false; onRelease?.invoke() })
+            }
+        }
+    }
+}
+
+/**
  * An entry of Carnet someone put on the room's table (`TableEntryCard`): who,
  * its cover, its title, what kind of thing it is. A tap opens it in the
  * member's own Carnet, after asking to add it when it is not there yet.
@@ -778,11 +817,6 @@ private fun Composer(
     /** + → Files: a document from the device, filed in the library and added to the context. */
     onAddFile: (() -> Unit)? = null,
     hasContext: Boolean = false,
-    /** The entry a new conversation is held from, before its first message. */
-    heldEntry: ConversationEntry? = null,
-    /** Whether its fiche is still in the tray: the member may have taken it out. */
-    heldInContext: Boolean = false,
-    onReleaseEntry: () -> Unit = {},
     trayOpen: Boolean = false,
     onToggleTray: () -> Unit = {},
     onSent: () -> Unit = {},
@@ -916,16 +950,8 @@ private fun Composer(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(theme.surface)
                 .border(0.5.dp, theme.rule, RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            if (snippets.isNotEmpty() || readingArticle != null || heldEntry != null) {
+            if (snippets.isNotEmpty() || readingArticle != null) {
                 Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // It is in the context; a tap shows the tray that holds it.
-                    heldEntry?.let { entry ->
-                        val caption = listOfNotNull(
-                            L("suggest.kind.${entry.collection}"),
-                            L("chat.entry.in_context").takeIf { heldInContext },
-                        ).joinToString(" · ")
-                        SnippetCard(entry.title, caption, onRemove = onReleaseEntry, onOpen = onToggleTray, background = theme.bg)
-                    }
                     readingArticle?.let { SnippetCard(it, L("article.reading"), onRemove = null, background = theme.bg) }
                     snippets.forEachIndexed { i, snippet ->
                         val (title, caption) = when (snippet) {
