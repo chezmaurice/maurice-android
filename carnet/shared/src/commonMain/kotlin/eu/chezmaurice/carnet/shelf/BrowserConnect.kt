@@ -1,9 +1,13 @@
 package eu.chezmaurice.carnet.shelf
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +45,9 @@ import eu.chezmaurice.core.session.Session
 import eu.chezmaurice.core.settings.OpenInvite
 import eu.chezmaurice.core.settings.SettingsApi
 import eu.chezmaurice.maurice.platform.plainTextClip
+import eu.chezmaurice.maurice.platform.qrMatrix
+import eu.chezmaurice.maurice.platform.rememberShareText
+import eu.chezmaurice.ui.accessibilityLabel
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalMauriceTheme
 import eu.chezmaurice.ui.LocalStrings
@@ -63,15 +73,17 @@ internal fun remaining(iso: String, now: Instant, strings: eu.chezmaurice.ui.Str
 }
 
 /**
- * « Connect a browser » (`AddDeviceSheet(forBrowser:)`): a code that signs
- * this same member in, for the « Save to Carnet » extension in Chrome, Brave
- * or Firefox — the link to paste rather than a QR (a computer has no camera
- * pointed at the phone), the time left, a button to copy it. Watches the
- * code and says so once the browser is in.
+ * « Add a device » and « Connect a browser » (`AddDeviceSheet`): a code that
+ * signs this same member in elsewhere. For another device, a QR big enough
+ * to scan across a table, the code to type as a fallback, the time left and
+ * the link to send. For the « Save to Carnet » extension in Chrome, Brave or
+ * Firefox, the link to paste rather than a QR (a computer has no camera
+ * pointed at the phone), with a button to copy it. Either way the code is
+ * watched, and the dialog says so once the other side is in.
  */
 @OptIn(ExperimentalTime::class)
 @Composable
-fun BrowserConnectDialog(session: Session, serverUrl: String, onDismiss: () -> Unit) {
+fun DeviceCodeDialog(session: Session, serverUrl: String, forBrowser: Boolean, onDismiss: () -> Unit) {
     val theme = LocalMauriceTheme.current
     val strings = LocalStrings.current
     val clipboard = LocalClipboard.current
@@ -81,6 +93,7 @@ fun BrowserConnectDialog(session: Session, serverUrl: String, onDismiss: () -> U
     var failure by remember { mutableStateOf<String?>(null) }
     var state by remember { mutableStateOf("pending") }
     var copied by remember { mutableStateOf(false) }
+    val share = rememberShareText()
     LaunchedEffect(Unit) {
         code = try { api?.ownDeviceCode() } catch (e: CancellationException) { throw e } catch (e: Throwable) { failure = e.message; null }
         val raw = code?.code ?: return@LaunchedEffect
@@ -95,8 +108,8 @@ fun BrowserConnectDialog(session: Session, serverUrl: String, onDismiss: () -> U
             Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(theme.surface).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(L("browser.connect"), style = wordmark(20.sp), color = theme.ink, textAlign = TextAlign.Center)
-            Text(L("browser.connect.line"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = theme.inkSoft, textAlign = TextAlign.Center)
+            Text(L(if (forBrowser) "browser.connect" else "devices.add"), style = wordmark(20.sp), color = theme.ink, textAlign = TextAlign.Center)
+            Text(L(if (forBrowser) "browser.connect.line" else "devices.add.sheet_title"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = theme.inkSoft, textAlign = TextAlign.Center)
             val c = code
             when {
                 failure != null -> Text(failure!!, fontSize = 14.sp, color = theme.inkSoft, textAlign = TextAlign.Center)
@@ -104,6 +117,27 @@ fun BrowserConnectDialog(session: Session, serverUrl: String, onDismiss: () -> U
                     modifier = Modifier.heightIn(min = 120.dp).wrapContentHeight())
                 state == "expired" -> Text(L("devices.add.expired"), fontSize = 15.sp, color = theme.inkMute, textAlign = TextAlign.Center,
                     modifier = Modifier.heightIn(min = 120.dp).wrapContentHeight())
+                c != null && !forBrowser -> {
+                    val link = deviceLink(serverUrl, c.code)
+                    val matrix = remember(link) { qrMatrix(link) }
+                    // Dark modules on white, whatever the theme: a scanner wants contrast.
+                    if (matrix != null) Box(Modifier.widthIn(max = 260.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp).accessibilityLabel(link, button = false)) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val cell = size.width / matrix.size
+                            matrix.forEachIndexed { y, row -> row.forEachIndexed { x, dark ->
+                                if (dark) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                            } }
+                        }
+                    }
+                    SelectionContainer {
+                        Text(CarnetEntry.code(c.code) ?: c.code, fontFamily = FontFamily.Monospace, fontSize = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 3.sp, color = theme.ink)
+                    }
+                    val left by produceState<String?>(null, c.expiresAt) {
+                        while (true) { value = remaining(c.expiresAt, Clock.System.now(), strings); delay(1_000) }
+                    }
+                    left?.let { Text(it, fontSize = 12.sp, color = theme.inkMute) }
+                    GridButton(L("devices.add"), symbol = "square.and.arrow.up") { share(link) }
+                }
                 c != null -> {
                     val link = deviceLink(serverUrl, c.code)
                     SelectionContainer {
@@ -125,9 +159,11 @@ fun BrowserConnectDialog(session: Session, serverUrl: String, onDismiss: () -> U
             }
             // Installing the extension, browser by browser (the iOS sheets' link; their
             // line about Safari, whose extension comes with the Apple app, is not said here).
-            val uri = androidx.compose.ui.platform.LocalUriHandler.current
-            Text(L("browser.connect.help"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = theme.ink,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { uri.openUri(eu.chezmaurice.maurice.settings.CLIPPER_HELP_URL) }.padding(4.dp))
+            if (forBrowser) {
+                val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                Text(L("browser.connect.help"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = theme.ink,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { uri.openUri(eu.chezmaurice.maurice.settings.CLIPPER_HELP_URL) }.padding(4.dp))
+            }
             GridButton(L("common.done"), primary = true, small = true, onClick = onDismiss)
         }
     }
