@@ -532,8 +532,18 @@ private fun InviteCode(
                 OutlinedButton(onClick = { share(link) }) { Text(L("members.share"), color = legible(accent, theme.isDark)) }
                 if (onRevoke != null) OutlinedButton(onClick = onRevoke) { Text(L("members.revoke"), color = Color(0xFFC0392B)) }
             }
+            // Installing the extension, browser by browser (the iOS sheet's link; its line
+            // about Safari, whose extension comes with the Apple app, is not said here).
+            if (forBrowser) {
+                val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                Text(L("browser.connect.help"), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = legible(accent, theme.isDark),
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { uri.openUri(CLIPPER_HELP_URL) }.padding(4.dp))
+            }
     }
 }
+
+/** Help with installing the "Save to Carnet" extension, as the iOS apps link it. */
+const val CLIPPER_HELP_URL = "https://www.chezmaurice.eu/clipper-help"
 
 // ── The photo, reframed ────────────────────────────────────
 

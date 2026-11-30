@@ -219,8 +219,12 @@ fun DomainEditor(initial: Domain, store: DomainStore, controller: ChatController
                         Text(L("persona.kind.hint"), fontSize = 11.sp, color = theme.inkMute)
                     }
 
-                    // 2 · Model
-                    Section(2, L("persona.section.model")) {
+                    // 2 · Model. A household has one model unless its admin offers
+                    // others (Settings → Models): with one, the section has nothing
+                    // to ask and is left out, and the sections after it take its number.
+                    val hasModelChoice = state.models.count { it.available } > 1
+                    fun number(n: Int) = if (hasModelChoice) n else n - 1
+                    if (hasModelChoice) Section(2, L("persona.section.model")) {
                         val available = state.models.filter { it.available }
                         val selectedId = draft.model ?: available.firstOrNull { it.isDefault }?.id ?: available.firstOrNull()?.id
                         val providers = PROVIDER_ORDER.filter { p -> available.any { it.provider == p } } +
@@ -236,7 +240,7 @@ fun DomainEditor(initial: Domain, store: DomainStore, controller: ChatController
                     }
 
                     // 3 · Instructions
-                    Section(3, L("persona.section.instructions")) {
+                    Section(number(3), L("persona.section.instructions")) {
                         Field(
                             draft.prompt, L("persona.instructions.placeholder"), TextStyle(fontSize = 13.5.sp, color = theme.ink), singleLine = false,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp).clip(RoundedCornerShape(10.dp)).background(theme.bg)
@@ -267,13 +271,13 @@ fun DomainEditor(initial: Domain, store: DomainStore, controller: ChatController
                     }
 
                     // 4 · Context
-                    Section(4, L("persona.section.context")) {
+                    Section(number(4), L("persona.section.context")) {
                         Text(L("persona.context.description"), fontSize = 11.sp, color = theme.inkSoft)
                         if (context != null) ContextTray(context, onDone = null, onAddMore = { addingContext = true })
                     }
 
                     // 5 · Tools
-                    Section(5, L("persona.section.tools")) {
+                    Section(number(5), L("persona.section.tools")) {
                         if (selectedModel?.isLocal == true) Text(L("persona.tools.local_hint"), fontSize = 10.5.sp, color = theme.inkMute)
                         ToolFamilyPicker(state.families, draft.toolFamilies.orEmpty().toSet()) { draft = draft.copy(toolFamilies = it.toList()) }
                     }

@@ -238,6 +238,7 @@
 "chat.post_humans" = "Publier (entre nous)";
 "chat.stop" = "Arrêter";
 "chat.switch_model" = "Changer de modèle";
+"chat.model_refused" = "Ce modèle n'est pas disponible pour vous. La liste des modèles a été mise à jour.";
 
 /* Settings reorg + avatar */
 "settings.garden.title" = "Votre site";
@@ -395,7 +396,6 @@
 "sources.kind.fragment" = "fragment";
 "sources.kind.conversation" = "conversation";
 "sources.kind.book" = "livre";
-"sources.kind.dossier" = "dossier";
 "sources.kind.thought" = "pensée";
 "sources.kind.web" = "web";
 "fiche.created" = "fiche créée à l'instant";
@@ -454,6 +454,7 @@
 /* A reply that could not be followed to its end */
 "chat.error.busy" = "Maurice est déjà en train de répondre dans cette conversation.";
 "chat.error.lost" = "La connexion avec Maurice a été perdue. S’il a fini de répondre, sa réponse apparaîtra dans le fil.";
+"chat.error.unsent" = "Votre message n’est pas arrivé jusqu’à Maurice. Touchez « Régénérer », sous le message, pour l’envoyer à nouveau.";
 "chat.notice.network" = "Le réseau n’a pas répondu. Réessayez dans un instant.";
 "chat.error.unreadable" = "La réponse du serveur est illisible.";
 "chat.error.household_older" = "Votre Maurice n’a pas encore reçu cette nouveauté. Elle arrivera avec sa prochaine mise à jour.";
@@ -670,6 +671,8 @@
 "browser.connect.line" = "Dans l’extension « Enregistrer dans Carnet », collez ce lien — ou tapez l’adresse et le code. Il sert une fois, pendant dix minutes.";
 "browser.connect.copy" = "Copier le lien";
 "browser.connect.copied" = "Copié";
+"browser.connect.which" = "Pour Chrome, Brave, Edge, Arc et Firefox. Safari n’a pas besoin de code : son extension vient avec l’app.";
+"browser.connect.help" = "Aide pour installer l’extension";
 "members.share" = "Envoyer le lien";
 "members.revoke" = "Retirer";
 "members.valid_until" = "Valable jusqu’au %@";
@@ -1254,6 +1257,27 @@
 "mytools.signin.waiting" = "Terminez la connexion dans votre navigateur, puis revenez ici.";
 "mytools.signin.again" = "Se reconnecter";
 "mytools.signin.timeout" = "La connexion n'a pas été terminée. Réessayez.";
+"carnet_offer.title" = "Carnet va avec Maurice";
+"carnet_offer.body" = "Tout ce que vous lisez et regardez, au même endroit, et sous les yeux de Maurice quand vous lui en parlez.";
+"carnet_offer.install" = "Installer Carnet";
+"carnet_offer.never" = "Ne plus me le proposer";
+"carnet_offer.later" = "Plus tard";
+
+/* Settings → Models (the admin's): the household's model and the ones offered beside it */
+"models.title" = "Modèles";
+"models.default.kicker" = "Le modèle de tout le monde";
+"models.default.caption" = "Tous les membres du foyer utilisent ce modèle.";
+"models.default.recommended" = "Recommandé par Maurice. Quand la recommandation change, votre foyer la suit.";
+"models.default.use_recommended" = "Utiliser le modèle recommandé (%@)";
+"models.default.change" = "Changer";
+"models.offered.kicker" = "Aussi proposés";
+"models.offered.caption" = "Un modèle peut être proposé à tout le foyer ou seulement à certains membres, dans une conversation ou pour un domaine. Si aucun n'est proposé, personne ne se voit proposer de choix de modèle.";
+"models.for.everyone" = "Tout le foyer";
+"models.for.only" = "Seulement pour";
+"models.for.nobody" = "Personne";
+"models.error" = "Les modèles n'ont pas pu être lus ou enregistrés. Réessayez dans un instant.";
+
+// Settings → My devices (DevicesView)
 "mydevices.title" = "Mes appareils";
 "mydevices.caption" = "Les appareils connectés à votre compte sur ce Maurice. Si vous en perdez un ou le cédez, déconnectez-le ici : il faudra s’y reconnecter pour revenir.";
 "mydevices.this" = "Cet appareil";

@@ -88,7 +88,7 @@ import eu.chezmaurice.maurice.store.SubscriptionPane
 import eu.chezmaurice.maurice.store.subscriptionValue
 
 /** The detail panes, one tap from the index. */
-enum class Pane { Appearance, Language, Household, Devices, Members, AdminPassword, Reports, Garden, Token, Files, Import, Mail, Contacts, Tools, MyData, Budget, Subscription, Safety }
+enum class Pane { Appearance, Language, Household, Devices, Members, Models, AdminPassword, Reports, Garden, Token, Files, Import, Mail, Contacts, Tools, MyData, Budget, Subscription, Safety }
 
 private val LOCALES = listOf(null to "", "en" to "English", "fr" to "Français", "it" to "Italiano", "de" to "Deutsch", "es" to "Español", "pt" to "Português", "nl" to "Nederlands")
 
@@ -127,6 +127,7 @@ fun SettingsScreen(session: Session, household: Household, member: Member, initi
                             Pane.Token -> TokenPane(session)
                             Pane.Safety -> SafetyPane()
                             Pane.Members -> MembersPane(session, household, member)
+                            Pane.Models -> ModelsPane(session)
                             Pane.AdminPassword -> AdminPasswordPane(session, member)
                             Pane.Reports -> ReportsPane(session)
                             Pane.Files -> FilesPane(session)
@@ -161,6 +162,7 @@ private fun title(p: Pane): String = when (p) {
     Pane.Household -> L("foyer.switch_title")
     Pane.Devices -> L("mydevices.title")
     Pane.Members -> L("members.title")
+    Pane.Models -> L("models.title")
     Pane.AdminPassword -> L("password.title")
     Pane.Reports -> L("report.ai.queue.open")
     Pane.Garden -> L("settings.garden.title")
@@ -257,6 +259,8 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
                     }
                     if (member.role == Role.Admin) {
                         SetDivider(); IndexRow("person.2", L("members.title")) { onPane(Pane.Members) }
+                        // The household's model, and the ones offered beside it.
+                        SetDivider(); IndexRow("cpu", L("models.title")) { onPane(Pane.Models) }
                         SetDivider(); IndexRow("lock.fill", L("password.title")) { onPane(Pane.AdminPassword) }
                         // The admin's queue, where replies of Maurice's reported from private conversations land too.
                         SetDivider(); IndexRow("exclamationmark.triangle.fill", L("report.ai.queue.open")) { onPane(Pane.Reports) }

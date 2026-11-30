@@ -8,7 +8,6 @@ import eu.chezmaurice.core.model.SearchResults
 import eu.chezmaurice.core.net.ApiClient
 import eu.chezmaurice.core.net.ApiError
 import eu.chezmaurice.core.net.MauriceJson
-import eu.chezmaurice.core.net.toApiError
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.prepareRequest
@@ -21,6 +20,9 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonArray
@@ -61,7 +63,9 @@ class ChatApi(private val api: ApiClient) {
     suspend fun conversation(id: String): ConversationDetail = api.get("/api/conversations/$id")
 
     suspend fun create(mauriceId: String? = null): Conversation =
-        api.post("/api/conversations", JsonObject(mapOf("maurice_id" to (mauriceId?.let(::JsonPrimitive) ?: JsonNull))))
+        // Answered in milliseconds: past this it has not arrived, and the
+        // question typed behind it is waiting with nothing shown.
+        api.post("/api/conversations", JsonObject(mapOf("maurice_id" to (mauriceId?.let(::JsonPrimitive) ?: JsonNull))), timeoutMillis = OPENING_MILLIS)
 
     /** A new conversation held from a garden entry, its fiche in context (what Carnet's Maurice button opens). */
     suspend fun createFromEntry(entryRef: String): Conversation =
@@ -164,7 +168,11 @@ class ChatApi(private val api: ApiClient) {
             api.send(HttpMethod.Post, "/api/conversations/$conversationId/messages", body)
             return TurnStart.Posted
         }
-        return TurnStart.Streaming(stream(HttpMethod.Post, "/api/conversations/$conversationId/messages", body))
+        // The server answers a message at once and streams from there: a
+        // request still without an answer after this long has not arrived.
+        // Photos take their time to go up.
+        val firstWord = if (images.isEmpty()) FIRST_WORD_MILLIS else FIRST_WORD_WITH_PHOTOS_MILLIS
+        return TurnStart.Streaming(stream(HttpMethod.Post, "/api/conversations/$conversationId/messages", body, firstWord))
     }
 
     /**
@@ -172,14 +180,21 @@ class ChatApi(private val api: ApiClient) {
      * minute). Emits nothing when nothing is running (204).
      */
     fun follow(conversationId: String): Flow<TurnEvent> =
-        stream(HttpMethod.Get, "/api/conversations/$conversationId/turn", null)
+        stream(HttpMethod.Get, "/api/conversations/$conversationId/turn", null, OPENING_MILLIS)
 
     /**
      * Read an NDJSON response line by line. A 409 (a reply already running)
      * surfaces as [ApiError] like any other failure; the caller re-attaches.
+     *
+     * Gives up when the server's first word (its status line) has not come
+     * within [firstWordMillis]: the socket's own timeout only counts silence,
+     * and is long because a reply may think for a while between two lines;
+     * without this, a request that never reached the server — a dead
+     * connection kept for reuse, a tunnel that swallows it — was waited on
+     * with nothing on screen.
      */
-    private fun stream(method: HttpMethod, path: String, body: JsonObject?): Flow<TurnEvent> = flow {
-        api.http.prepareRequest(api.url(path)) {
+    private fun stream(method: HttpMethod, path: String, body: JsonObject?, firstWordMillis: Long): Flow<TurnEvent> = flow {
+        val statement = api.http.prepareRequest(api.url(path)) {
             this.method = method
             api.token?.let { bearerAuth(it) }
             // The server pings every 15 s of silence; no cap on the whole turn.
@@ -188,16 +203,35 @@ class ChatApi(private val api: ApiClient) {
                 socketTimeoutMillis = 60_000
             }
             if (body != null) setBody(TextContent(MauriceJson.encodeToString(JsonObject.serializer(), body), ContentType.Application.Json))
-        }.execute { response ->
-            if (response.status == HttpStatusCode.NoContent) return@execute
-            if (!response.status.isSuccess()) throw response.toApiError()
-            val channel = response.bodyAsChannel()
-            while (true) {
-                val line = channel.readUTF8Line() ?: break
-                val event = TurnEvent.parse(line) ?: continue
-                emit(event)
-                if (event.isTerminal) break
-            }
         }
+        coroutineScope {
+            val watchdog = launch {
+                delay(firstWordMillis)
+                throw NoFirstWord()
+            }
+            statement.execute { response ->
+                watchdog.cancel()
+                if (response.status == HttpStatusCode.NoContent) return@execute
+                if (!response.status.isSuccess()) throw api.failure(response)
+                val channel = response.bodyAsChannel()
+                while (true) {
+                    val line = channel.readUTF8Line() ?: break
+                    val event = TurnEvent.parse(line) ?: continue
+                    emit(event)
+                    if (event.isTerminal) break
+                }
+            }
+            watchdog.cancel()
+        }
+    }
+
+    /** The server said nothing at all to a streamed request in the time given it. */
+    class NoFirstWord : Exception("no answer from the server")
+
+    companion object {
+        const val FIRST_WORD_MILLIS = 30_000L
+        const val FIRST_WORD_WITH_PHOTOS_MILLIS = 120_000L
+        /** Creating a conversation, re-attaching to a turn. */
+        const val OPENING_MILLIS = 20_000L
     }
 }

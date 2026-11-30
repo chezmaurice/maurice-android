@@ -238,6 +238,7 @@
 "chat.post_humans" = "Plaats (zonder Maurice)";
 "chat.stop" = "Stop";
 "chat.switch_model" = "Model wisselen";
+"chat.model_refused" = "Dit model is niet voor jou beschikbaar. De lijst met modellen is bijgewerkt.";
 
 /* Settings reorg + avatar */
 "settings.garden.title" = "Jouw site";
@@ -395,7 +396,6 @@
 "sources.kind.fragment" = "fragment";
 "sources.kind.conversation" = "gesprek";
 "sources.kind.book" = "boek";
-"sources.kind.dossier" = "dossier";
 "sources.kind.thought" = "gedachte";
 "sources.kind.web" = "web";
 "fiche.created" = "fiche zojuist aangemaakt";
@@ -454,6 +454,7 @@
 /* A reply that could not be followed to its end */
 "chat.error.busy" = "Maurice is in dit gesprek al aan het antwoorden.";
 "chat.error.lost" = "De verbinding met Maurice is verbroken. Als hij klaar was met antwoorden, verschijnt zijn antwoord in de draad.";
+"chat.error.unsent" = "Uw bericht heeft Maurice niet bereikt. Tik onder het bericht op ‘Opnieuw genereren’ om het opnieuw te versturen.";
 "chat.notice.network" = "Het netwerk gaf geen antwoord. Probeer het zo nog eens.";
 "chat.error.unreadable" = "Het antwoord van de server is onleesbaar.";
 "chat.error.household_older" = "Uw Maurice heeft dit nog niet. Het komt met de volgende update.";
@@ -670,6 +671,8 @@
 "browser.connect.line" = "Plak deze link in de extensie ‘Opslaan in Carnet’ — of typ het adres en de code. Hij werkt één keer, tien minuten lang.";
 "browser.connect.copy" = "Link kopiëren";
 "browser.connect.copied" = "Gekopieerd";
+"browser.connect.which" = "Voor Chrome, Brave, Edge, Arc en Firefox. Safari heeft geen code nodig: de extensie zit in de app.";
+"browser.connect.help" = "Hulp bij het installeren van de extensie";
 "members.share" = "Link versturen";
 "members.revoke" = "Intrekken";
 "members.valid_until" = "Geldig tot %@";
@@ -1255,6 +1258,27 @@
 "mytools.signin.waiting" = "Rond het aanmelden af in uw browser en kom dan hier terug.";
 "mytools.signin.again" = "Opnieuw aanmelden";
 "mytools.signin.timeout" = "Het aanmelden is niet voltooid. Probeer het opnieuw.";
+"carnet_offer.title" = "Carnet hoort bij Maurice";
+"carnet_offer.body" = "Alles wat je leest en kijkt, op één plek, en onder de ogen van Maurice wanneer je er met hem over praat.";
+"carnet_offer.install" = "Carnet installeren";
+"carnet_offer.never" = "Niet meer voorstellen";
+"carnet_offer.later" = "Later";
+
+/* Settings → Models (the admin's): the household's model and the ones offered beside it */
+"models.title" = "Modellen";
+"models.default.kicker" = "Het model van iedereen";
+"models.default.caption" = "Alle leden van het huishouden gebruiken dit model.";
+"models.default.recommended" = "Aanbevolen door Maurice. Als de aanbeveling verandert, volgt uw huishouden die.";
+"models.default.use_recommended" = "Het aanbevolen model gebruiken (%@)";
+"models.default.change" = "Wijzigen";
+"models.offered.kicker" = "Ook aangeboden";
+"models.offered.caption" = "Een model kan aan het hele huishouden of alleen aan sommige leden worden aangeboden, in een gesprek of voor een domein. Is er geen aangeboden, dan ziet niemand een keuze van model.";
+"models.for.everyone" = "Heel het huishouden";
+"models.for.only" = "Alleen voor";
+"models.for.nobody" = "Niemand";
+"models.error" = "De modellen konden niet worden gelezen of opgeslagen. Probeer het zo meteen opnieuw.";
+
+// Settings → My devices (DevicesView)
 "mydevices.title" = "Mijn apparaten";
 "mydevices.caption" = "De apparaten die bij deze Maurice op je account zijn aangemeld. Raak je er een kwijt of geef je het door, meld het dan hier af: het moet zich opnieuw aanmelden om terug te komen.";
 "mydevices.this" = "Dit apparaat";

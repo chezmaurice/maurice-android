@@ -238,6 +238,7 @@
 "chat.post_humans" = "Pubblica (tra noi)";
 "chat.stop" = "Ferma";
 "chat.switch_model" = "Cambia modello";
+"chat.model_refused" = "Questo modello non è disponibile per te. L'elenco dei modelli è stato aggiornato.";
 
 /* Settings reorg + avatar */
 "settings.garden.title" = "Il tuo sito";
@@ -395,7 +396,6 @@
 "sources.kind.fragment" = "frammento";
 "sources.kind.conversation" = "conversazione";
 "sources.kind.book" = "libro";
-"sources.kind.dossier" = "dossier";
 "sources.kind.thought" = "pensiero";
 "sources.kind.web" = "web";
 "fiche.created" = "scheda appena creata";
@@ -454,6 +454,7 @@
 /* A reply that could not be followed to its end */
 "chat.error.busy" = "Maurice sta già rispondendo in questa conversazione.";
 "chat.error.lost" = "La connessione con Maurice è stata persa. Se ha finito di rispondere, la sua risposta comparirà nel filo.";
+"chat.error.unsent" = "Il suo messaggio non è arrivato a Maurice. Tocchi «Rigenera», sotto il messaggio, per inviarlo di nuovo.";
 "chat.notice.network" = "La rete non ha risposto. Riprova tra un istante.";
 "chat.error.unreadable" = "La risposta del server non è leggibile.";
 "chat.error.household_older" = "Il vostro Maurice non ha ancora questa novità. Arriverà con il prossimo aggiornamento.";
@@ -670,6 +671,8 @@
 "browser.connect.line" = "Nell’estensione «Salva in Carnet», incolla questo link — o digita l’indirizzo e il codice. Vale una volta, per dieci minuti.";
 "browser.connect.copy" = "Copia il link";
 "browser.connect.copied" = "Copiato";
+"browser.connect.which" = "Per Chrome, Brave, Edge, Arc e Firefox. Safari non ha bisogno di codice: la sua estensione arriva con l’app.";
+"browser.connect.help" = "Aiuto per installare l’estensione";
 "members.share" = "Invia il link";
 "members.revoke" = "Ritira";
 "members.valid_until" = "Valido fino al %@";
@@ -1254,6 +1257,27 @@
 "mytools.signin.waiting" = "Completate l'accesso nel browser, poi tornate qui.";
 "mytools.signin.again" = "Accedere di nuovo";
 "mytools.signin.timeout" = "L'accesso non è stato completato. Riprovate.";
+"carnet_offer.title" = "Carnet va con Maurice";
+"carnet_offer.body" = "Tutto ciò che leggi e guardi, in un solo posto, e sotto gli occhi di Maurice quando gliene parli.";
+"carnet_offer.install" = "Installa Carnet";
+"carnet_offer.never" = "Non propormelo più";
+"carnet_offer.later" = "Più tardi";
+
+/* Settings → Models (the admin's): the household's model and the ones offered beside it */
+"models.title" = "Modelli";
+"models.default.kicker" = "Il modello di tutti";
+"models.default.caption" = "Tutti i membri della casa usano questo modello.";
+"models.default.recommended" = "Consigliato da Maurice. Quando il consiglio cambia, la vostra casa lo segue.";
+"models.default.use_recommended" = "Usa il modello consigliato (%@)";
+"models.default.change" = "Cambia";
+"models.offered.kicker" = "Proposti anche";
+"models.offered.caption" = "Un modello può essere offerto a tutta la famiglia o solo ad alcuni membri, in una conversazione o per un ambito. Se non ne è offerto nessuno, nessuno vede una scelta di modello.";
+"models.for.everyone" = "Tutta la famiglia";
+"models.for.only" = "Solo per";
+"models.for.nobody" = "Nessuno";
+"models.error" = "Non è stato possibile leggere o salvare i modelli. Riprovate tra un momento.";
+
+// Settings → My devices (DevicesView)
 "mydevices.title" = "I miei dispositivi";
 "mydevices.caption" = "I dispositivi collegati al tuo account su questo Maurice. Se ne perdi uno o lo cedi, disconnettilo qui: dovrà accedere di nuovo per tornare.";
 "mydevices.this" = "Questo dispositivo";
