@@ -36,7 +36,7 @@
     "with a path" : "https://maison.example/garden"
   },
   "source" : {
-    "commit" : "ddcb483",
+    "commit" : "ddcb483+dirty",
     "repo" : "maurice"
   }
 }

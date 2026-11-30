@@ -142,7 +142,7 @@ fun AddContextSheet(store: ComposerStore, onDismiss: () -> Unit) {
                     item(key = "head-$label") {
                         Text(L(label).uppercase(), fontFamily = FontFamily.Monospace, fontSize = 9.5.sp, letterSpacing = 0.7.sp, color = theme.inkMute, modifier = Modifier.padding(start = 18.dp, top = 12.dp, bottom = 4.dp))
                     }
-                    items(rows, key = { it.id }) { e -> EntryRow(e, state.has(e.id)) { store.toggle(e) } }
+                    items(rows, key = { it.id }) { e -> EntryRow(e, state.has(e.id), shared = state.onTable(e)) { store.toggle(e) } }
                 }
                 if (results.isEmpty() && q.isNotEmpty()) item {
                     Text(L("context.nothingMatches", q), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = theme.inkMute, modifier = Modifier.padding(18.dp))
@@ -152,10 +152,38 @@ fun AddContextSheet(store: ComposerStore, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * In a room, each item added asks who it is for: put on the table, in front
+ * of everyone and read by Maurice whoever speaks, or kept for oneself. Shown
+ * wherever an item is added — the picker, a file from the device.
+ */
 @Composable
-private fun EntryRow(e: SearchEntry, on: Boolean, onToggle: () -> Unit) {
+fun ShareAskDialog(store: ComposerStore) {
+    val state by store.state.collectAsState()
+    val entry = state.askToShare ?: return
+    val theme = LocalMauriceTheme.current
+    val accent = legible(LocalAccent.current, theme.isDark)
+    val scope = rememberCoroutineScope()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = store::dismissAsk,
+        containerColor = theme.surface,
+        title = { Text(L("table.ask.title", entry.title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = theme.ink) },
+        text = { Text(L("table.ask.message"), fontSize = 13.5.sp, color = theme.inkSoft) },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { scope.launch { store.share(entry) } }) { Text(L("table.ask.share"), fontWeight = FontWeight.SemiBold, color = accent) }
+                TextButton(onClick = { store.keep(entry) }) { Text(L("table.ask.keep"), color = accent) }
+                TextButton(onClick = store::dismissAsk) { Text(L("common.cancel"), color = theme.inkSoft) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun EntryRow(e: SearchEntry, own: Boolean, shared: Boolean = false, onToggle: () -> Unit) {
     val theme = LocalMauriceTheme.current
     val accent = LocalAccent.current
+    val on = own || shared
     Row(
         Modifier.fillMaxWidth().background(if (on) accent.copy(alpha = 0.10f) else Color.Transparent).clickable(onClick = onToggle).padding(horizontal = 18.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -169,7 +197,8 @@ private fun EntryRow(e: SearchEntry, on: Boolean, onToggle: () -> Unit) {
             }
             if (e.sub.isNotEmpty()) Text(e.sub, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = theme.inkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Glyph(if (on) "checkmark.circle.fill" else "plus.circle", if (on) accent else theme.inkMute, 20.dp)
+        // On the room's table: in front of everyone already.
+        Glyph(if (shared) "person.2" else if (on) "checkmark.circle.fill" else "plus.circle", if (on) accent else theme.inkMute, 20.dp)
     }
 }
 

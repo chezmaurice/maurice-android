@@ -1,5 +1,10 @@
 package eu.chezmaurice.maurice.composer
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import eu.chezmaurice.ui.accessibilityLabel
 import eu.chezmaurice.ui.accessibilityName
 import androidx.compose.ui.semantics.Role
@@ -179,14 +184,23 @@ fun ContextTray(store: ComposerStore, onDone: (() -> Unit)?, onAddMore: () -> Un
             Spacer(Modifier.width(6.dp))
             Mono(L("tray.bakedInto", state.lockedCount, state.lockedName, fmtTok(state.lockedWeight)))
         }
+        // A room's table: in front of everyone, read by Maurice whoever
+        // speaks. Then the member's own items, kept for their questions.
+        if (state.isRoom && state.table.isNotEmpty()) Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Mono(L("table.title", state.table.size).uppercase(), letterSpacing(), modifier = Modifier.padding(start = 2.dp))
+            for (entry in state.table) TableRow(entry, store, iOpened = state.iOpened)
+            if (state.items.isNotEmpty()) Mono(L("table.mine").uppercase(), letterSpacing(), modifier = Modifier.padding(start = 2.dp, top = 4.dp))
+        }
         if (state.items.isEmpty()) {
-            Mono(L("tray.noContextYet"), 11.sp, modifier = Modifier.padding(horizontal = 14.dp).padding(bottom = 10.dp))
+            if (!(state.isRoom && state.table.isNotEmpty())) Mono(L("tray.noContextYet"), 11.sp, modifier = Modifier.padding(horizontal = 14.dp).padding(bottom = 10.dp))
         } else {
             Column(
                 Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (openId != null) 4.dp else 6.dp),
             ) {
-                for (item in state.items) TrayCard(item, store, openId, onOpen = { openId = it })
+                for (item in state.items) TrayCard(item, store, openId, onOpen = { openId = it }, inRoom = state.isRoom)
             }
         }
         Row(
@@ -203,9 +217,55 @@ fun ContextTray(store: ComposerStore, onDone: (() -> Unit)?, onAddMore: () -> Un
 
 private fun letterSpacing() = 9.5.sp
 
+/**
+ * One item a participant put on the room's table (`TableRow`): what it is,
+ * who put it there, and what can be done with it — an article added to one's
+ * own Carnet, the item taken off by whoever put it there or opened the room.
+ */
+@Composable
+private fun TableRow(entry: eu.chezmaurice.core.model.TableEntry, store: ComposerStore, iOpened: Boolean) {
+    val theme = LocalMauriceTheme.current
+    val accent = LocalAccent.current
+    val scope = rememberCoroutineScope()
+    val mine = entry.addedBy.id == LocalMemberId.current
+    var kept by remember(entry.key) { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
+    val canKeep = entry.isArticle && !mine && !kept
+    val canTakeOff = mine || iOpened
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(theme.bg).border(0.6.dp, accent.copy(alpha = 0.35f), shape).padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(typeSymbol(ItemType.of(entry.item.type) ?: ItemType.Note, false, ""), legible(accent, theme.isDark), 15.dp)
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(entry.title, fontSize = 12.5.sp, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Mono(if (mine) L("table.byYou") else L("table.by", entry.addedBy.displayName))
+        }
+        if (kept) { Glyph("checkmark", theme.inkMute, 11.dp); Spacer(Modifier.width(4.dp)); Text(L("table.addedToCarnet"), fontSize = 10.5.sp, color = theme.inkMute) }
+        if (canKeep || canTakeOff) Box {
+            Box(Modifier.size(32.dp).clip(CircleShape).clickable { open = true }, contentAlignment = Alignment.Center) { Glyph("ellipsis", theme.inkMute, 15.dp) }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                if (canKeep) DropdownMenuItem(
+                    text = { Text(L("table.addToCarnet")) },
+                    onClick = { open = false; scope.launch { kept = store.addToCarnet(entry.key) } },
+                )
+                if (canTakeOff) DropdownMenuItem(
+                    text = { Text(L("table.takeOff"), color = MaterialTheme.colorScheme.error) },
+                    onClick = { open = false; scope.launch { store.takeOff(entry.key) } },
+                )
+            }
+        } else Spacer(Modifier.width(10.dp))
+    }
+}
+
+/** The signed-in member, for "put there by you"; empty outside a conversation. */
+val LocalMemberId = androidx.compose.runtime.staticCompositionLocalOf { "" }
+
 /** One item: a header (opening on its options), the ✕; condensed while another is open. */
 @Composable
-private fun TrayCard(item: TrayItem, store: ComposerStore, openId: String?, onOpen: (String?) -> Unit) {
+private fun TrayCard(item: TrayItem, store: ComposerStore, openId: String?, onOpen: (String?) -> Unit, inRoom: Boolean = false) {
     val theme = LocalMauriceTheme.current
     val accent = LocalAccent.current
     val strings = strings()
@@ -248,6 +308,14 @@ private fun TrayCard(item: TrayItem, store: ComposerStore, openId: String?, onOp
             else {
                 if (item.type == ItemType.Folder && item.binaryCount > 0) Glyph("paperclip", theme.inkMute, 10.dp)
                 Mono("~" + fmtTok(item.weight), 10.sp, tierColor(item.weight, theme))
+            }
+            // In a room, one's own item can be put in front of everyone.
+            if (inRoom && !condensed) {
+                val sharing = rememberCoroutineScope()
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).clickable { sharing.launch { store.shareOwn(item) } }.accessibilityName(L("table.shareThis")),
+                    contentAlignment = Alignment.Center,
+                ) { Glyph("person.2", theme.inkMute, 14.dp) }
             }
             Box(Modifier.size(if (condensed) 26.dp else 32.dp).clip(CircleShape).clickable { store.remove(item.id) }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Close, null, tint = theme.inkMute, modifier = Modifier.size(if (condensed) 11.dp else 13.dp))

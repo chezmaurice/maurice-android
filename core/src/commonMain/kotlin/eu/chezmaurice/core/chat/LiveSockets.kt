@@ -36,6 +36,10 @@ sealed interface RoomEvent {
     data class Participants(val participants: List<Participant>) : RoomEvent
     /** Someone else summoned Maurice; his reply has not arrived yet. */
     data class Summoned(val by: String) : RoomEvent
+    /** A line of the thread that is not a message. */
+    data class Line(val line: eu.chezmaurice.core.model.RoomLine) : RoomEvent
+    /** The room's table changed: what is on it now. */
+    data class Table(val table: List<eu.chezmaurice.core.model.TableEntry>) : RoomEvent
 }
 
 @Serializable
@@ -50,6 +54,8 @@ private data class RawSocketEvent(
     val kept: Int = 0,
     val message: Message? = null,
     val participants: List<Participant>? = null,
+    val event: eu.chezmaurice.core.model.RoomLine? = null,
+    val table: List<eu.chezmaurice.core.model.TableEntry>? = null,
 )
 
 internal fun parseUserEvent(text: String): UserEvent? {
@@ -70,6 +76,8 @@ internal fun parseRoomEvent(text: String): RoomEvent? {
         "message" -> raw.message?.let { RoomEvent.NewMessage(it) }
         "participants" -> raw.participants?.let { RoomEvent.Participants(it) }
         "summoned" -> raw.by?.let { RoomEvent.Summoned(it) }
+        "event" -> raw.event?.let { RoomEvent.Line(it) }
+        "table" -> raw.table?.let { RoomEvent.Table(it) }
         else -> null
     }
 }
