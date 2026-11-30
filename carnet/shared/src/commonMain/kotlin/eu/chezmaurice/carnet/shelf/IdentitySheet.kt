@@ -81,6 +81,7 @@ fun IdentitySheet(session: Session, onDismiss: () -> Unit) {
     var forgetting by remember { mutableStateOf(false) }
     var invitingGuest by remember { mutableStateOf(false) }
     var connectingBrowser by remember { mutableStateOf(false) }
+    var addingDevice by remember { mutableStateOf(false) }
     var reviewingAi by remember { mutableStateOf(false) }
     val consent = eu.chezmaurice.carnet.LocalCarnetConsent.current
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -118,9 +119,11 @@ fun IdentitySheet(session: Session, onDismiss: () -> Unit) {
                     }
                 }
                 ActionRow("plus", L("household.add")) { pairing = true }
-                // The « Save to Carnet » extension of a browser, signed in as this member.
-                ActionRow("globe", L("browser.connect")) { connectingBrowser = true }
                 Section(null)
+                // Another device of this member's, by a QR to scan; the « Save to Carnet »
+                // extension of a browser, by the same code as a link to paste.
+                ActionRow("plus.circle", L("devices.add")) { addingDevice = true }
+                ActionRow("globe", L("browser.connect")) { connectingBrowser = true }
                 // A guest may not invite; a child only when the admin allowed it, which the server says.
                 if (state.activeMember?.role != eu.chezmaurice.core.model.Role.Guest) {
                     ActionRow("person.badge.plus", L("guest.invite")) { invitingGuest = true }
@@ -141,7 +144,8 @@ fun IdentitySheet(session: Session, onDismiss: () -> Unit) {
         Box(Modifier.fillMaxSize().background(theme.bg)) { PairingScreen(session) }
     }
     if (invitingGuest) GuestInviteSheet(session) { invitingGuest = false }
-    if (connectingBrowser) BrowserConnectDialog(session, household.serverUrl) { connectingBrowser = false }
+    if (connectingBrowser) DeviceCodeDialog(session, household.serverUrl, forBrowser = true) { connectingBrowser = false }
+    if (addingDevice) DeviceCodeDialog(session, household.serverUrl, forBrowser = false) { addingDevice = false }
     if (reviewingAi && consent != null) {
         LaunchedEffect(Unit) { consent.refresh() }
         eu.chezmaurice.carnet.CarnetConsentScreen(consent) { reviewingAi = false }
