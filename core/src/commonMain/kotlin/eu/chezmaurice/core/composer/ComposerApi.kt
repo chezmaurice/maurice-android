@@ -1,5 +1,7 @@
 package eu.chezmaurice.core.composer
 
+import eu.chezmaurice.core.model.CarnetPlace
+import eu.chezmaurice.core.model.CarnetState
 import eu.chezmaurice.core.model.TableEntry
 import eu.chezmaurice.core.net.ApiClient
 import io.ktor.http.HttpMethod
@@ -169,10 +171,17 @@ class ComposerApi(private val api: ApiClient) {
     suspend fun takeOffTable(conversationId: String, key: String): List<TableEntry> =
         api.decode<TableAnswer>(api.send(HttpMethod.Delete, "/api/v1/composer/context/$conversationId/table/${tableKeyPath(key)}")).table
 
-    /** The member's own copy of an article on the table (202; 409 `own`, 422 `not_an_article`). */
-    suspend fun addTableItemToCarnet(conversationId: String, key: String) {
-        api.send(HttpMethod.Post, "/api/v1/composer/context/$conversationId/table/${tableKeyPath(key)}/carnet", JsonObject(emptyMap()))
-    }
+    /** Whether the member has this entry of the table in their Carnet, and whether they can add it. */
+    suspend fun carnetState(conversationId: String, key: String): CarnetState =
+        api.get("/api/v1/composer/context/$conversationId/table/${tableKeyPath(key)}/carnet")
+
+    /**
+     * "Add to your Carnet": the entry shared with the member, an article
+     * copied too (201 `{in_carnet}`; 409 `already`, 422 `not_an_entry`).
+     * Where it now is, or null when the server did not say.
+     */
+    suspend fun addTableItemToCarnet(conversationId: String, key: String): CarnetPlace? =
+        api.post<CarnetState>("/api/v1/composer/context/$conversationId/table/${tableKeyPath(key)}/carnet").inCarnet
 
     /** ISO 8601 with its zone, with or without fractions: what iOS reads as a date; anything else is none. */
     @OptIn(kotlin.time.ExperimentalTime::class)

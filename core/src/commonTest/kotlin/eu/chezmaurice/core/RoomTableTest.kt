@@ -74,7 +74,13 @@ class RoomTableTest {
         assertEquals("left", assertIs<RoomEvent.Line>(line).line.kind)
         val table = assertIs<RoomEvent.Table>(parseRoomEvent("""{"type":"table","table":[$entry]}""")).table
         assertEquals("Ben", table.single().addedBy.displayName)
-        assertTrue(table.single().isArticle)
+        assertNull(table.single().entry)
+        val card = MauriceJson.decodeFromString(RoomLine.serializer(), """{"id":"e9","kind":"table_added","actor":{"id":"u2","display_name":"Ben"},
+            "data":{"item":{"type":"fiche","id":"books/fr/dune-fiche","title":"Dune","collection":"books","image":"/api/garden-images/x.jpg"}},"created_at":"x"}""")
+        assertEquals("fiche:books/fr/dune-fiche", card.entryCard?.key)
+        assertNull(assertIs<RoomEvent.Line>(line).line.entryCard)
+        val state = MauriceJson.decodeFromString(eu.chezmaurice.core.model.CarnetState.serializer(), """{"in_carnet":{"ref":"books/fr/dune","web_path":"/fr/books/dune"},"can_add":false}""")
+        assertEquals("books/fr/dune", state.inCarnet?.ref)
         assertEquals("fiche%3Aarticles%2Ffr%2Fdune%2Dfiche", tableKeyPath(table.single().key))
     }
 

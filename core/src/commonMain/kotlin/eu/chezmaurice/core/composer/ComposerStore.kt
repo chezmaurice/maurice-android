@@ -214,10 +214,16 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
         if (conversationId == id) _state.update { it.copy(table = table) }
     }
 
-    /** "Add to my Carnet": the member's own copy of an article on the table. */
-    suspend fun addToCarnet(key: String): Boolean {
-        val id = conversationId ?: return false
-        return quietly { api.addTableItemToCarnet(id, key) } != null
+    /** Whether the member has this entry of the table in their Carnet, and may add it; null when the server could not say. */
+    suspend fun carnetState(key: String): eu.chezmaurice.core.model.CarnetState? {
+        val id = conversationId ?: return null
+        return quietly { api.carnetState(id, key) }
+    }
+
+    /** "Add to your Carnet": where the entry now is in the member's Carnet, or null when it could not be added. */
+    suspend fun addToCarnet(key: String): eu.chezmaurice.core.model.CarnetPlace? {
+        val id = conversationId ?: return null
+        return quietly { api.addTableItemToCarnet(id, key) }
     }
 
     fun remove(id: String) = edit { list -> list.filterNot { it.id == id } }
