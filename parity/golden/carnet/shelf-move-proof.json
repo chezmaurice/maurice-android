@@ -22,16 +22,16 @@
       "proves" : false
     },
     "the key pinned is empty" : {
-      "asked" : 0,
+      "asked" : 1,
       "proves" : false
     },
     "the key pinned is not a key" : {
-      "asked" : 0,
+      "asked" : 1,
       "proves" : false
     }
   },
   "source" : {
-    "commit" : "2bd7128",
+    "commit" : "7dc8038",
     "repo" : "carnet"
   }
 }

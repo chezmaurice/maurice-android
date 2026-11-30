@@ -1395,6 +1395,28 @@
           "query" : {
 
           }
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models",
+          "query" : {
+
+          },
+          "unmatched" : true
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models/everyday",
+          "query" : {
+
+          },
+          "unmatched" : true
         }
       ],
       "rows" : [
@@ -1458,6 +1480,28 @@
           "query" : {
 
           }
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models",
+          "query" : {
+
+          },
+          "unmatched" : true
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models/everyday",
+          "query" : {
+
+          },
+          "unmatched" : true
         }
       ],
       "rows" : [
@@ -1521,6 +1565,28 @@
           "query" : {
 
           }
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models",
+          "query" : {
+
+          },
+          "unmatched" : true
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models/everyday",
+          "query" : {
+
+          },
+          "unmatched" : true
         }
       ],
       "rows" : [
@@ -1710,6 +1776,28 @@
           "query" : {
 
           }
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models",
+          "query" : {
+
+          },
+          "unmatched" : true
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models/everyday",
+          "query" : {
+
+          },
+          "unmatched" : true
         }
       ],
       "rows" : [
@@ -1773,6 +1861,28 @@
           "query" : {
 
           }
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models",
+          "query" : {
+
+          },
+          "unmatched" : true
+        },
+        {
+          "auth" : "Bearer tok-u1",
+          "body" : null,
+          "contentType" : null,
+          "method" : "GET",
+          "path" : "/api/models/everyday",
+          "query" : {
+
+          },
+          "unmatched" : true
         }
       ],
       "rows" : [
@@ -1861,7 +1971,7 @@
     }
   },
   "source" : {
-    "commit" : "cf5611b",
+    "commit" : "ddcb483",
     "repo" : "maurice"
   }
 }

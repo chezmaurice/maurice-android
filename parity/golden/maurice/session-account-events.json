@@ -6,13 +6,13 @@
         {
           "id" : 7,
           "kind" : "device_code",
-          "sentence" : "November 2, 2026 at 3:32 PM — a new device came into your account with a code made by the admin.",
+          "sentence" : "November 2, 2026 at 3:32 PM — a device came into your account with a code made by the admin. No reason was given.",
           "unseen" : true
         },
         {
           "id" : 6,
           "kind" : "household_export",
-          "sentence" : "October 28, 2026 at 10:05 AM — the admin exported the whole Maurice.",
+          "sentence" : "October 28, 2026 at 10:05 AM — the admin exported the whole Maurice. No reason was given.",
           "unseen" : false
         }
       ],
@@ -55,7 +55,7 @@
         {
           "id" : 3,
           "kind" : "household_export",
-          "sentence" : "November 2, 2026 at 3:32 PM — the admin exported the whole Maurice.",
+          "sentence" : "November 2, 2026 at 3:32 PM — the admin exported the whole Maurice. No reason was given.",
           "unseen" : true
         }
       ],
@@ -74,7 +74,7 @@
         {
           "id" : 2,
           "kind" : "device_code",
-          "sentence" : "November 2, 2026 at 3:32 PM — a new device came into your account with a code made by the admin.",
+          "sentence" : "November 2, 2026 at 3:32 PM — a device came into your account with a code made by the admin. No reason was given.",
           "unseen" : true
         }
       ],
@@ -93,7 +93,7 @@
         {
           "id" : 5,
           "kind" : "device_code",
-          "sentence" : "January 1, 2027 at 12:59 AM — a new device came into your account with a code made by the admin.",
+          "sentence" : "January 1, 2027 at 12:59 AM — a device came into your account with a code made by the admin. No reason was given.",
           "unseen" : true
         }
       ],
@@ -150,7 +150,7 @@
         {
           "id" : 1,
           "kind" : "something_new",
-          "sentence" : "November 2, 2026 at 3:32 PM — a new device came into your account with a code made by the admin.",
+          "sentence" : "November 2, 2026 at 3:32 PM — a device came into your account with a code made by the admin. No reason was given.",
           "unseen" : true
         }
       ],
@@ -169,7 +169,7 @@
         {
           "id" : 4,
           "kind" : "device_code",
-          "sentence" : "yesterday — a new device came into your account with a code made by the admin.",
+          "sentence" : "yesterday — a device came into your account with a code made by the admin. No reason was given.",
           "unseen" : true
         }
       ],
@@ -185,7 +185,7 @@
     }
   },
   "source" : {
-    "commit" : "cf5611b",
+    "commit" : "ddcb483",
     "repo" : "maurice"
   }
 }

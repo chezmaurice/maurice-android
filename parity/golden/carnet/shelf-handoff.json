@@ -131,7 +131,7 @@
         }
       ],
       "result" : {
-        "failed" : "server: ai_consent_required"
+        "failed" : "server: Nothing was sent: you have not agreed to send your data to the AI providers. You can review this choice from your picture at the top of the list."
       }
     },
     "server error, body not JSON" : {
@@ -174,7 +174,7 @@
     }
   },
   "source" : {
-    "commit" : "2bd7128",
+    "commit" : "7dc8038",
     "repo" : "carnet"
   }
 }

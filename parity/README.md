@@ -21,7 +21,7 @@ parity/
   golden/<app>/<domain>.json     what the iOS code observed on each case (written by the Swift half, committed)
   build/android/<app>/…          what the Android code observed (for a diff by eye; not committed)
   server/fake-household.ts       the fake household (Bun), port 47800
-  ios/                           the Swift half: test bundles compiled from ../maurice/app and ../carnet as they are
+  ios/                           the Swift half: test bundles compiled from ../maurice-ios and ../carnet as they are
   android/harness/               the Kotlin half's harness, compiled into each module's jvmTest
   android/{core,maurice,carnet}/ the Kotlin tests: core, maurice/shared, carnet/shared (internal APIs reachable)
 ```
@@ -101,7 +101,7 @@ What the cases cannot reach — a flow in a SwiftUI view's body, a Compose
 screen — is compared by driving the real apps: `parity/ui/`.
 
 ```sh
-parity/ui/install.sh ios        # build ../maurice/app and ../carnet as they are, install on the parity simulator
+parity/ui/install.sh ios        # build ../maurice-ios and ../carnet as they are, install on the parity simulator
 parity/ui/install.sh android    # this repo's debug APKs on the emulator (Maurice_AOSP_36: no Google)
 parity/ui/run.sh ios            # every scenario on iOS: writes parity/ui/golden/<name>.json
 parity/ui/run.sh android        # the same on Android, compared
