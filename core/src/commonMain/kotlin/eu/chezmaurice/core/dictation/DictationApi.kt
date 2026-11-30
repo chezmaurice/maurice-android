@@ -41,7 +41,10 @@ class DictationApi(private val api: ApiClient) {
     suspend fun transcribe(recording: Recording): String {
         // "%.1f", as iOS sends it: 0.35 s goes as "0.3", 600 s as "600.0".
         val seconds = eu.chezmaurice.core.text.printfFixed(recording.seconds, 1)
-        val response = api.send(HttpMethod.Post, "/api/dictation?duration=$seconds", timeoutMillis = 240_000) {
+        // In proportion to the clip: a few words that had not come back after
+        // four minutes were never going to.
+        val patience = (20 + recording.seconds * 4).coerceIn(30.0, 240.0)
+        val response = api.send(HttpMethod.Post, "/api/dictation?duration=$seconds", timeoutMillis = (patience * 1000).toLong()) {
             setBody(ByteArrayContent(recording.bytes, ContentType.parse(recording.contentType)))
         }
         // An answer without its words is a failure, not silence (HouseholdTranscription on

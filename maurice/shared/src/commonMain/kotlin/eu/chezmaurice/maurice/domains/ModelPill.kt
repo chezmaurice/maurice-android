@@ -18,6 +18,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,7 +74,18 @@ object ProviderStyle {
 fun ModelPill(mauriceId: String?, enabled: Boolean) {
     val store = LocalDomains.current ?: return
     val state by store.state.collectAsState()
-    if (state.models.isEmpty()) return
+    // Shown only where there is a choice: a household has one model unless its
+    // admin offers others (Settings → Models), and then there is nothing to switch.
+    if (state.models.size <= 1) return
+    val scope = rememberCoroutineScope()
+    // The server turned the chosen model away (DomainStore.setModel).
+    var refused by remember { mutableStateOf(false) }
+    if (refused) AlertDialog(
+        onDismissRequest = { refused = false },
+        containerColor = LocalMauriceTheme.current.surface,
+        text = { Text(L("chat.model_refused"), color = LocalMauriceTheme.current.ink) },
+        confirmButton = { TextButton(onClick = { refused = false }) { Text("OK", color = LocalMauriceTheme.current.ink) } },
+    )
     val theme = LocalMauriceTheme.current
     val domain = state.row(mauriceId)
     val current = state.resolvedModel(domain)
@@ -99,7 +114,7 @@ fun ModelPill(mauriceId: String?, enabled: Boolean) {
                 for (model in state.models.filter { it.provider == provider }) DropdownMenuItem(
                     text = { Text(model.name) },
                     trailingIcon = if (model.id == current?.id) ({ Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }) else null,
-                    onClick = { open = false; store.setModel(model.id, domain) },
+                    onClick = { open = false; scope.launch { if (!store.setModel(model.id, domain)) refused = true } },
                 )
             }
         }

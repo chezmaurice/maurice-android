@@ -37,7 +37,8 @@ class ChatControllerTest {
     private suspend fun ChatController.settle() = withContext(Dispatchers.Default) {
         withTimeout(10_000) {
             combine(state, live) { s, l -> s to l }.first { (s, l) ->
-                !s.turnRunning && l == null && !s.loadingMessages && s.messages.none { it.id.startsWith("local-") }
+                // A question the server was never seen to hold stays, under its local id.
+                !s.turnRunning && l == null && !s.loadingMessages && s.messages.none { it.id.startsWith("local-") && it.id != s.unsentId }
             }
         }
     }
@@ -192,6 +193,8 @@ class ChatControllerTest {
         controller.stop()
         controller.settle()
         assertNull(controller.state.value.error)
+        // The server's thread does not hold the question: it stays on the page, to be sent again.
+        assertEquals(listOf("Salut"), controller.state.value.messages.map { it.content })
     }
 
     /** An older server: a finished resume with nothing after it ends the turn. */
@@ -286,6 +289,109 @@ class ChatControllerTest {
         assertEquals(false, controller.releaseEntry())
         assertEquals("books/fr/le-gene", controller.state.value.activeEntry?.ref)
         kotlin.test.assertNotNull(controller.state.value.error)
+    }
+
+    /** The thread as the server holds it: the question only once its request has arrived. */
+    private fun thread(arrived: Boolean, answered: Boolean = false) = buildString {
+        append("""{"id":"c1","messages":[""")
+        if (arrived) append("""{"id":"m1","role":"user","content":"Salut","author_id":"u1","created_at":"x"}""")
+        if (answered) append(""",{"id":"m2","role":"assistant","content":"Bonjour.","created_at":"x"}""")
+        append("""],"participants":[]}""")
+    }
+
+    @Test fun aQuestionThatDidNotArriveStaysAndIsSentAgain() = runTest {
+        var posts = 0
+        var lastBody = ""
+        var arrived = false
+        val http = client { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Post && path == "/api/conversations/c1/messages" -> {
+                    posts++
+                    lastBody = (request.body as io.ktor.http.content.TextContent).text
+                    // The first request is lost on the way.
+                    if (posts == 1) throw java.io.IOException("connection reset")
+                    arrived = true
+                    respond("""{"type":"text_delta","text":"Bonjour."}""" + "\n" + """{"type":"done","message_id":"m2"}""", HttpStatusCode.OK, ndjson)
+                }
+                path == "/api/conversations/c1" -> respond(thread(arrived, answered = arrived), HttpStatusCode.OK, json)
+                path == "/api/conversations/c1/turn" -> respond("", HttpStatusCode.NoContent)
+                path == "/api/conversations" -> respond("[]", HttpStatusCode.OK, json)
+                else -> respond("""{"error":"Not found"}""", HttpStatusCode.NotFound, json)
+            }
+        }
+        val controller = ChatController(ChatApi(ApiClient("https://maison.test", "t", http)), scope, "u1", revealTimeoutMillis = 0)
+        controller.seed(eu.chezmaurice.core.chat.ChatState(activeId = "c1"))
+        controller.send("Salut")
+        withContext(Dispatchers.Default) { withTimeout(10_000) { controller.state.first { !it.turnRunning && it.error != null } } }
+        var state = controller.state.value
+        // Still on the page, under its local id, and said not to have arrived.
+        assertEquals(eu.chezmaurice.core.chat.ChatErrors.UNSENT, state.error)
+        assertEquals("Salut", state.messages.single().content)
+        assertEquals(state.messages.single().id, state.unsentId)
+        // "Regenerate" under it reads the thread again, and sends it: not "answer again".
+        controller.regenerate()
+        controller.settle()
+        state = controller.state.value
+        assertEquals(2, posts)
+        assertEquals(true, lastBody.contains(""""content":"Salut""""))
+        assertEquals(false, lastBody.contains("regenerate"))
+        assertNull(state.unsentId)
+        assertEquals(listOf("m1", "m2"), state.messages.map { it.id })
+    }
+
+    @Test fun aLostAnswerToAQuestionThatArrivedIsFollowed() = runTest {
+        var posts = 0
+        val http = client { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Post && path == "/api/conversations/c1/messages" -> { posts++; throw java.io.IOException("connection reset") }
+                // The server has the question all the same, and its reply under way.
+                path == "/api/conversations/c1" -> respond(thread(arrived = true, answered = posts > 0), HttpStatusCode.OK, json)
+                path == "/api/conversations/c1/turn" -> respond(
+                    """{"type":"resume","text":"Bonjour.","data":[],"tool":null,"usage":null,"finished":true}""" + "\n" + """{"type":"done","message_id":"m2"}""",
+                    HttpStatusCode.OK, ndjson,
+                )
+                path == "/api/conversations" -> respond("[]", HttpStatusCode.OK, json)
+                else -> respond("""{"error":"Not found"}""", HttpStatusCode.NotFound, json)
+            }
+        }
+        val controller = ChatController(ChatApi(ApiClient("https://maison.test", "t", http)), scope, "u1", revealTimeoutMillis = 0)
+        controller.seed(eu.chezmaurice.core.chat.ChatState(activeId = "c1"))
+        controller.send("Salut")
+        controller.settle()
+        val state = controller.state.value
+        assertEquals(1, posts)
+        assertNull(state.error)
+        assertNull(state.unsentId)
+        assertEquals(listOf("m1", "m2"), state.messages.map { it.id })
+    }
+
+    @Test fun stopBeforeTheConversationExistsTakesTheQuestionBack() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var sends = 0
+        val http = client { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Post && path == "/api/conversations" -> { gate.await(); respond("""{"id":"c1","created_at":"x","updated_at":"x"}""", HttpStatusCode.Created, json) }
+                request.method == HttpMethod.Post && path == "/api/conversations/c1/messages" -> { sends++; respond("", HttpStatusCode.OK, ndjson) }
+                else -> respond("[]", HttpStatusCode.OK, json)
+            }
+        }
+        val controller = ChatController(ChatApi(ApiClient("https://maison.test", "t", http)), scope, "u1", revealTimeoutMillis = 0)
+        var takenBack = 0
+        withContext(Dispatchers.Default.limitedParallelism(1)) {}
+        controller.send("Salut", onNotSent = { takenBack++ })
+        assertEquals(true, controller.state.value.turnRunning)
+        controller.stop()
+        gate.complete(Unit)
+        val state = controller.state.value
+        assertEquals(1, takenBack)
+        assertEquals(false, state.turnRunning)
+        assertEquals(emptyList(), state.messages)
+        assertNull(controller.live.value)
+        withContext(Dispatchers.Default) { kotlinx.coroutines.delay(200) }
+        assertEquals(0, sends)
     }
 }
 

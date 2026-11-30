@@ -61,6 +61,12 @@ data class ChatState(
      * with each token.
      */
     val turnRunning: Boolean = false,
+    /**
+     * The member's last question, for as long as the server has not been seen
+     * to hold it (its id in [messages]): its request may never have arrived.
+     * Played again, it is sent — not "answered again".
+     */
+    val unsentId: String? = null,
     /** What the server said went wrong, shown as a banner. */
     val error: String? = null,
     /** The search typed in the list (two characters or more), and what it found. */
@@ -114,6 +120,8 @@ object ChatErrors {
     const val UNREADABLE = "chat.error.unreadable"
     /** The household has no such route yet: older than this app (`unknown_route`, or the old site engine's 403). */
     const val HOUSEHOLD_OLDER = "chat.error.household_older"
+    /** The question's request was lost on the way: it is still on the page, and "Regenerate" sends it. */
+    const val UNSENT = "chat.error.unsent"
 }
 
 /**
@@ -147,6 +155,42 @@ class ChatController(
         .stateIn(scope, SharingStarted.Eagerly, false)
 
     private var revealSignal: CompletableDeferred<Unit>? = null
+
+    /**
+     * The member's last question for as long as the server has not been seen
+     * to hold it (`ChatService.unsent`): re-reading the thread must not erase
+     * the only copy of a question whose request was lost.
+     */
+    private class UnsentQuestion(
+        val conversationId: String,
+        /** The copy shown in the thread, under its local id. */
+        val message: Message,
+        val text: String,
+        val images: List<String>,
+        val mauriceId: String?,
+        /** The server's messages known when it was sent: a message of the member's that is not among them is this question, arrived. */
+        val before: Set<String>,
+    )
+    private var unsent: UnsentQuestion? = null
+        set(value) { field = value; _state.update { it.copy(unsentId = value?.message?.id) } }
+
+    /** A first question is waiting for its conversation to be created: what to do if it never leaves. */
+    private var opening: (() -> Unit)? = null
+
+    /**
+     * The server's thread, with the member's question after it when the
+     * server does not hold it.
+     */
+    private fun keepingUnsent(server: List<Message>, conversationId: String): List<Message> {
+        val question = unsent?.takeIf { it.conversationId == conversationId } ?: return server
+        val arrived = server.any { it.role == "user" && it.authorId == memberId && it.id !in question.before }
+        if (arrived) {
+            // The server's copy is the one — and its reply too, if one followed.
+            unsent = null
+            return server
+        }
+        return server + question.message
+    }
 
     // ── Live sockets ───────────────────────────────────────
 
@@ -577,6 +621,7 @@ class ChatController(
      * left — ChatService.dropRoom.
      */
     private fun dropRoom(id: String) {
+        if (unsent?.conversationId == id) unsent = null
         _state.update { s -> s.copy(conversations = s.conversations.filterNot { it.id == id }) }
         if (_state.value.activeId != id) return
         val next = _state.value.conversations.firstOrNull()?.id
@@ -592,9 +637,10 @@ class ChatController(
         try {
             val detail = api.conversation(id)
             if (_state.value.activeId != id) return
+            val thread = keepingUnsent(detail.messages.filter { m -> m.role != "system" }, id)
             _state.update { s ->
                 s.copy(
-                    messages = detail.messages.filter { m -> m.role != "system" }, participants = detail.participants, activeEntry = detail.entry,
+                    messages = thread, participants = detail.participants, activeEntry = detail.entry,
                     conversations = s.conversations.map { if (it.id == id) it.copy(entryRef = detail.entry?.ref) else it },
                     receivedFrom = if (detail.readOnly == true) s.receivedFrom + (id to (detail.importedFrom ?: "")) else s.receivedFrom - id,
                 )
@@ -617,6 +663,12 @@ class ChatController(
         images: List<String> = emptyList(),
         /** False: a message to the people of a room, Maurice not called. */
         summon: Boolean = true,
+        /**
+         * The question did not go — its conversation could not be created, or
+         * ⏹ came first: the caller still has the text and puts it back in the
+         * composer.
+         */
+        onNotSent: () -> Unit = {},
     ) {
         if (text.isBlank() && images.isEmpty()) return
         if (summon && (_state.value.turnRunning || _live.value != null)) return
@@ -649,7 +701,18 @@ class ChatController(
         turn?.cancel()
         stopRequested = false
         _live.value = Streaming(thinking = true)
+        val before = _state.value.messages.map { it.id }.filterNot { it.startsWith("local-") }.toSet()
         _state.update { it.copy(messages = it.messages + optimistic, turnRunning = true, error = null) }
+        val known = _state.value.activeId
+        // Until the server is seen to hold it, the question is the app's to keep:
+        // ⏹ before the request left must not take it off the page either.
+        if (known != null) unsent = UnsentQuestion(known, optimistic, text, images, mauriceId, before)
+        // Busy from here: creating the conversation can take as long as the
+        // network lets it. ⏹ during that wait takes the question back.
+        else opening = {
+            _state.update { s -> s.copy(messages = s.messages.filterNot { it.id == optimistic.id }) }
+            onNotSent()
+        }
         turn = scope.launch {
             val id = try {
                 _state.value.activeId ?: api.create(mauriceId).also { created ->
@@ -658,20 +721,33 @@ class ChatController(
                     onCreated?.invoke(created.id)
                 }.id
             } catch (e: CancellationException) { throw e } catch (e: Throwable) {
-                // Not created: the message was never sent, it does not stay on the page.
-                _state.update { s -> s.copy(messages = s.messages.filterNot { it.id == optimistic.id }) }
+                // Not created: the message was never sent, it does not stay on the
+                // page — it goes back in the composer.
+                opening?.invoke()
+                opening = null
                 fail(e); return@launch
             }
-            runTurn(id) {
-                when (val start = api.send(id, text, mauriceId, images = images)) {
-                    is TurnStart.Streaming -> start.events
-                    TurnStart.Posted -> null
-                }
-            }
+            opening = null
+            if (known == null) unsent = UnsentQuestion(id, optimistic, text, images, mauriceId, before)
+            sendQuestion(id, text, mauriceId, images)
         }
     }
 
-    /** "Answer again": the server drops its last reply and writes a new one. */
+    private suspend fun sendQuestion(id: String, text: String, mauriceId: String?, images: List<String>) = runTurn(id) {
+        when (val start = api.send(id, text, mauriceId, images = images)) {
+            is TurnStart.Streaming -> start.events
+            TurnStart.Posted -> null
+        }
+    }
+
+    /**
+     * "Answer again": the server drops its last reply and writes a new one.
+     *
+     * When the thread ends on a question the server was never seen to hold,
+     * the thread is read again first: if the question is not there, it is
+     * sent — "answer again" on a thread without it had Maurice greet the
+     * member in reply.
+     */
     fun regenerate() {
         val state = _state.value
         val id = state.activeId ?: return
@@ -680,6 +756,30 @@ class ChatController(
         val last = state.messages.lastOrNull() ?: return
         turn?.cancel()
         stopRequested = false
+        val question = unsent?.takeIf { it.conversationId == id && it.message.id == last.id }
+        if (question != null) {
+            _live.value = Streaming(thinking = true)
+            _state.update { it.copy(turnRunning = true, error = null) }
+            turn = scope.launch {
+                try {
+                    reload(id)
+                } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                    fail(e); return@launch
+                }
+                // The thread was left meanwhile.
+                if (_state.value.activeId != id) { clearTurn(); return@launch }
+                when {
+                    // Not there: this is the sending of it.
+                    unsent != null -> sendQuestion(id, question.text, question.mauriceId, question.images)
+                    // It had arrived, and was answered while we were not looking:
+                    // the reply is on screen now, there is nothing to play again.
+                    _state.value.messages.lastOrNull()?.role != "user" -> clearTurn()
+                    // Arrived, unanswered: answered now.
+                    else -> runTurn(id) { (api.send(id, "", question.mauriceId, regenerate = true) as? TurnStart.Streaming)?.events }
+                }
+            }
+            return
+        }
         _live.value = Streaming(thinking = true)
         _state.update {
             it.copy(
@@ -704,7 +804,17 @@ class ChatController(
      * here when there is none.
      */
     fun stop() {
-        val id = _state.value.activeId ?: return
+        val id = _state.value.activeId
+        if (id == null) {
+            // Nothing followed, yet busy: a question waiting for its
+            // conversation. It is not sent.
+            val takeBack = opening ?: return
+            opening = null
+            turn?.cancel()
+            clearTurn()
+            takeBack()
+            return
+        }
         if (!_state.value.turnRunning) return
         stopRequested = true
         scope.launch { api.stop(id) }
@@ -751,6 +861,8 @@ class ChatController(
                 val events = source()
                 if (events == null) { finishPosted(id); return }
                 events.collect { event ->
+                    // A word from the server about this turn: it holds the question.
+                    if (!sawAnything && unsent?.conversationId == id) unsent = null
                     sawAnything = true
                     apply(event)
                     if (event is TurnEvent.Resume && event.finished) resumedFinished = true
@@ -762,6 +874,7 @@ class ChatController(
             } catch (e: ApiError) {
                 if (e.status == 409) {
                     // A reply is already running; the message is stored anyway.
+                    if (unsent?.conversationId == id) unsent = null
                     _state.update { s -> s.copy(messages = s.messages.filterNot { it.id.startsWith("local-") }, error = ChatErrors.BUSY) }
                 } else if (e.status != 0) {
                     fail(e); return
@@ -769,10 +882,22 @@ class ChatController(
                     fail(ApiError(0, ChatErrors.LOST)); return
                 }
             } catch (e: Throwable) {
-                // The send itself never reached the server: say so, keep nothing.
                 if (!attaching && !sawAnything) {
-                    _state.update { s -> s.copy(messages = s.messages.filterNot { it.id.startsWith("local-") }) }
-                    fail(e); return
+                    // The send itself got no answer. Read the thread again: the
+                    // question may have arrived all the same, and its reply be
+                    // under way; if it is not there, it never arrived — it stays
+                    // on the page, and "Regenerate" under it sends it.
+                    val held = unsent?.takeIf { it.conversationId == id }
+                    if (held == null) {
+                        _state.update { s -> s.copy(messages = s.messages.filterNot { it.id.startsWith("local-") }) }
+                        fail(e); return
+                    }
+                    runCatching { reload(id) }.onFailure { if (it is CancellationException) throw it }
+                    if (unsent?.conversationId == id) {
+                        _live.value = null
+                        _state.update { it.copy(turnRunning = false, error = if (it.activeId == id) ChatErrors.UNSENT else it.error) }
+                        return
+                    }
                 }
                 if (attaching && ++failedAttaches >= 3) { fail(ApiError(0, ChatErrors.LOST)); return }
             }

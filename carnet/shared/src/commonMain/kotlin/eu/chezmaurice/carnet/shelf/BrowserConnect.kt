@@ -1,6 +1,7 @@
 package eu.chezmaurice.carnet.shelf
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -122,6 +123,11 @@ fun BrowserConnectDialog(session: Session, serverUrl: String, onDismiss: () -> U
                 }
                 else -> androidx.compose.material3.CircularProgressIndicator(color = theme.inkMute)
             }
+            // Installing the extension, browser by browser (the iOS sheets' link; their
+            // line about Safari, whose extension comes with the Apple app, is not said here).
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            Text(L("browser.connect.help"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = theme.ink,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { uri.openUri(eu.chezmaurice.maurice.settings.CLIPPER_HELP_URL) }.padding(4.dp))
             GridButton(L("common.done"), primary = true, small = true, onClick = onDismiss)
         }
     }

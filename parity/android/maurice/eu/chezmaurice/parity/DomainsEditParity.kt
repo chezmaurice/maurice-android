@@ -20,7 +20,7 @@ class DomainsEditParity {
                     SaveOutcome.Failed -> "failed"
                 }
             }
-            "setModel" -> store.setModel(c.string("model").orEmpty(), store.state.value.row(c.string("id"))).join()
+            "setModel" -> store.setModel(c.string("model").orEmpty(), store.state.value.row(c.string("id")))
             "delete" -> {
                 // As the editor calls it: runCatching { store.delete(id) }.
                 runCatching { store.delete(c.string("id").orEmpty()) }

@@ -234,7 +234,9 @@ fun ChatScreen(
                             onRegenerate = if (last && message.isAssistant && !hasLive) controller::regenerate else null,
                             // As on iOS: offered in a 1:1 thread that ends with the member's own message.
                             onReplay = if (last && !message.isAssistant && message.authorId == member.id && !hasLive &&
-                                !state.turnRunning && state.participants.size <= 1 && !message.id.startsWith("local-")) controller::regenerate else null,
+                                !state.turnRunning && state.participants.size <= 1 &&
+                                // A question still under its local id is offered only when it never left.
+                                (!message.id.startsWith("local-") || message.id == state.unsentId)) controller::regenerate else null,
                             author = if (state.participants.size > 1) state.participants.firstOrNull { it.memberId == message.authorId } else null,
                             trail = state.trails[message.id].orEmpty(),
                             accent = hexColor(member.avatarColor),
@@ -307,8 +309,8 @@ fun ChatScreen(
             readArticle = controller::readArticle,
             room = state.participants.size > 1,
             accent = hexColor(member.avatarColor),
-            onPost = { text, images -> scroll.sent(); controller.send(text, images = images, summon = false) },
-            onSend = { text, images -> scroll.sent(); controller.send(text, images = images) },
+            onPost = { text, images, _ -> scroll.sent(); controller.send(text, images = images, summon = false) },
+            onSend = { text, images, takeBack -> scroll.sent(); controller.send(text, images = images, onNotSent = takeBack) },
             onStop = controller::stop,
             modelPill = { ModelPill(state.mauriceId, enabled = !state.turnRunning) },
             onAddContext = if (composer != null) ({ trayOpen = true; addingContext = true }) else null,
@@ -613,8 +615,9 @@ private fun Composer(
     readArticle: suspend (String, String?) -> Snippet.Article,
     room: Boolean,
     accent: Color,
-    onPost: (String, List<String>) -> Unit,
-    onSend: (String, List<String>) -> Unit,
+    /** The words, the photos, and what to call if they did not go: they come back to the field. */
+    onPost: (String, List<String>, () -> Unit) -> Unit,
+    onSend: (String, List<String>, () -> Unit) -> Unit,
     onStop: () -> Unit,
     /** The model of the conversation's Maurice, switchable. */
     modelPill: @Composable () -> Unit = {},
@@ -693,14 +696,24 @@ private fun Composer(
     var recording by remember { mutableStateOf(false) }
     var transcribing by remember { mutableStateOf(false) }
     // Send pressed while the words are on their way: send once they are in.
-    var sendAfterTranscript by remember { mutableStateOf<((String, List<String>) -> Unit)?>(null) }
+    var sendAfterTranscript by remember { mutableStateOf<((String, List<String>, () -> Unit) -> Unit)?>(null) }
     DisposableEffect(Unit) { onDispose { recorder.cancel() } }
 
     val canSend = text.isNotBlank() || photos.isNotEmpty() || snippets.isNotEmpty()
-    fun submit(to: (String, List<String>) -> Unit) {
+    fun submit(to: (String, List<String>, () -> Unit) -> Unit) {
         if (transcribing) { sendAfterTranscript = to; return }
         if (!canSend || readingArticle != null) return
-        to(Snippet.compose(text.trim(), snippets), photos.map(PhotoSize::dataUri))
+        val typed = text
+        val attached = photos
+        val cards = snippets
+        to(Snippet.compose(text.trim(), snippets), photos.map(PhotoSize::dataUri)) {
+            // Not sent — no conversation could be made for it, or ⏹ came first:
+            // the question goes back in the field, unless another has been
+            // started there meanwhile.
+            if (text.isEmpty() && photos.isEmpty() && snippets.isEmpty()) {
+                text = typed; photos = attached; snippets = cards
+            }
+        }
         onSent()
         text = ""
         photos = emptyList()

@@ -66,8 +66,7 @@ class DomainStore(private val api: DomainsApi, private val scope: CoroutineScope
     fun load() = scope.launch {
         loadRows()
         loadProposals()
-        quietly { _state.update { it.copy(models = api.models()) } }
-        quietly { _state.update { it.copy(everydayModelId = api.everydayModel()) } }
+        refreshModels()
         quietly { _state.update { it.copy(families = api.families()) } }
     }
 
@@ -97,9 +96,15 @@ class DomainStore(private val api: DomainsApi, private val scope: CoroutineScope
     /**
      * Switch the model of a conversation's Maurice: the everyday one keeps it
      * per member, a domain on its row. Applies to this and later turns.
+     *
+     * False when the server refused it. The list the menu was drawn from is
+     * then read again (`MauriceStore.setModel`): a phone once kept offering
+     * every model after the household had come down to one, and a choice the
+     * server turned away changed nothing while the pill went on naming a
+     * model that was not the one answering.
      */
-    fun setModel(modelId: String, domain: Domain?) = scope.launch {
-        quietly {
+    suspend fun setModel(modelId: String, domain: Domain?): Boolean {
+        val kept = attempt {
             if (domain == null) {
                 val kept = api.setEverydayModel(modelId)
                 _state.update { it.copy(everydayModelId = kept) }
@@ -107,6 +112,18 @@ class DomainStore(private val api: DomainsApi, private val scope: CoroutineScope
                 replace(api.patch(domain.id, JsonObject(mapOf("model" to JsonPrimitive(modelId)))), addMissing = false)
             }
         }
+        if (!kept) refreshModels()
+        return kept
+    }
+
+    /**
+     * The models this member may use and the one their everyday Maurice runs:
+     * read again when the app comes back to the front, and after the admin
+     * changed what is offered.
+     */
+    suspend fun refreshModels() {
+        quietly { _state.update { it.copy(models = api.models()) } }
+        quietly { _state.update { it.copy(everydayModelId = api.everydayModel()) } }
     }
 
     /** Create or edit; the list takes the saved row. */

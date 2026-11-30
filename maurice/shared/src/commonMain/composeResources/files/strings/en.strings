@@ -238,6 +238,7 @@
 "chat.post_humans" = "Post to the room (no Maurice)";
 "chat.stop" = "Stop";
 "chat.switch_model" = "Switch model";
+"chat.model_refused" = "This model isn't available to you. The list of models has been updated.";
 
 /* Settings reorg + avatar */
 "settings.garden.title" = "Your site";
@@ -395,7 +396,6 @@
 "sources.kind.fragment" = "fragment";
 "sources.kind.conversation" = "conversation";
 "sources.kind.book" = "book";
-"sources.kind.dossier" = "dossier";
 "sources.kind.thought" = "thought";
 "sources.kind.web" = "web";
 "fiche.created" = "fiche created just now";
@@ -454,6 +454,7 @@
 /* A reply that could not be followed to its end */
 "chat.error.busy" = "Maurice is already answering in this conversation.";
 "chat.error.lost" = "The connection to Maurice was lost. If he finished answering, his reply will show up in the thread.";
+"chat.error.unsent" = "Your message did not reach Maurice. Press “Regenerate” under it to send it again.";
 "chat.notice.network" = "The network did not answer. Try again in a moment.";
 "chat.error.unreadable" = "The server's answer could not be read.";
 "chat.error.household_older" = "Your Maurice does not have this yet. It will come with its next update.";
@@ -670,6 +671,8 @@
 "browser.connect.line" = "In the “Save to Carnet” extension, paste this link — or type the address and the code. It works once, for ten minutes.";
 "browser.connect.copy" = "Copy the link";
 "browser.connect.copied" = "Copied";
+"browser.connect.which" = "For Chrome, Brave, Edge, Arc and Firefox. Safari needs no code: its extension comes with the app.";
+"browser.connect.help" = "Help with installing the extension";
 "members.share" = "Send the link";
 "members.revoke" = "Withdraw";
 "members.valid_until" = "Valid until %@";
@@ -1254,6 +1257,27 @@
 "mytools.signin.waiting" = "Finish signing in in your browser, then come back here.";
 "mytools.signin.again" = "Sign in again";
 "mytools.signin.timeout" = "The sign-in was not completed. Try again.";
+"carnet_offer.title" = "Carnet goes with Maurice";
+"carnet_offer.body" = "Everything you read and watch, in one place, and in front of Maurice when you talk to him about it.";
+"carnet_offer.install" = "Install Carnet";
+"carnet_offer.never" = "Don’t offer it again";
+"carnet_offer.later" = "Later";
+
+/* Settings → Models (the admin's): the household's model and the ones offered beside it */
+"models.title" = "Models";
+"models.default.kicker" = "Everyone's model";
+"models.default.caption" = "Every member of the household uses this model.";
+"models.default.recommended" = "Recommended by Maurice. When the recommendation changes, your household follows it.";
+"models.default.use_recommended" = "Use the recommended model (%@)";
+"models.default.change" = "Change";
+"models.offered.kicker" = "Also offered";
+"models.offered.caption" = "A model can be offered to the whole household or to some members only, in a conversation or for a domain. With none offered, nobody is shown a choice of model.";
+"models.for.everyone" = "Whole household";
+"models.for.only" = "Only for";
+"models.for.nobody" = "Nobody";
+"models.error" = "The models could not be read or saved. Try again in a moment.";
+
+// Settings → My devices (DevicesView)
 "mydevices.title" = "My devices";
 "mydevices.caption" = "The devices signed in to your account on this Maurice. If you lose one or pass it on, sign it out here: it will have to sign in again to come back.";
 "mydevices.this" = "This device";

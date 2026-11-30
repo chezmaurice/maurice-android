@@ -156,6 +156,9 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
                     controller.resumeLive()
                     // The night may have proposed domains while the app slept.
                     scope.launch { domains.loadProposals() }
+                    // A model offered or withdrawn while the app was away: the
+                    // pill and its menu follow (they are shown only with a choice).
+                    scope.launch { domains.refreshModels() }
                     // A provider added while the app was away is asked about.
                     scope.launch { consent.refresh() }
                     scope.launch { budget.refresh() }
