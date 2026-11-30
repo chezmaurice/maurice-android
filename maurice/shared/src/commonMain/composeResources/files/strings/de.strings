@@ -1299,8 +1299,6 @@
 "table.mine" = "Für mich behalten";
 "table.by" = "hingelegt von %@";
 "table.byYou" = "von dir hingelegt";
-"table.addToCarnet" = "In mein Carnet";
-"table.addedToCarnet" = "In deinem Carnet";
 "table.takeOff" = "Vom Tisch nehmen";
 "table.shareThis" = "Mit dem Raum teilen";
 "table.ask.title" = "Für wen ist „%@“?";
@@ -1321,3 +1319,9 @@
 "event.left.you" = "Du hast das Gespräch verlassen";
 "table.failed.title" = "Nicht geteilt";
 "table.failed.message" = "„%@“ konnte nicht auf den Tisch gelegt werden. Es bleibt für dich; versuch es gleich noch einmal.";
+"table.card.by" = "%@ hat das auf den Tisch gelegt";
+"table.card.by.you" = "Du hast das auf den Tisch gelegt";
+"table.carnet.ask.title" = "Zu deinem Carnet hinzufügen?";
+"table.carnet.ask.message" = "„%@“ kommt in dein Carnet, mit dem, was darüber geschrieben wurde, ohne die Notizen dessen, der es hingelegt hat.";
+"table.carnet.ask.add" = "Hinzufügen";
+"table.carnet.failed" = "Gerade nicht erreichbar.";

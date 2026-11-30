@@ -240,11 +240,11 @@ fun ChatScreen(
                     // (after the last one, for the newest), so the rows stay the messages.
                     val openTable: () -> Unit = { trayOpenRequest += 1 }
                     if (state.messages.isEmpty() && state.lines.isNotEmpty()) item(key = "lines") {
-                        RoomLines(state.lines, member.id, openTable)
+                        RoomLines(state.lines, member.id, household.serverUrl, openTable)
                     }
                     itemsIndexed(state.messages, key = { _, it -> it.id }) { index, message ->
                         val last = message.id == state.messages.lastOrNull()?.id
-                        RoomLines(state.lines.before(index, state.messages), member.id, openTable)
+                        RoomLines(state.lines.before(index, state.messages), member.id, household.serverUrl, openTable)
                         MessageRow(
                             message, household.serverUrl, mine = message.authorId == member.id,
                             onRegenerate = if (last && message.isAssistant && !hasLive) controller::regenerate else null,
@@ -262,7 +262,7 @@ fun ChatScreen(
                             onReportReply = if (message.isAssistant && !message.id.startsWith("local-")) ({ reportingReply = message.id }) else null,
                             onBlock = { message.authorId?.let { blockScope.launch { controller.block(it) } } },
                         )
-                        if (last) RoomLines(state.lines.before(state.messages.size, state.messages), member.id, openTable)
+                        if (last) RoomLines(state.lines.before(state.messages.size, state.messages), member.id, household.serverUrl, openTable)
                     }
                     // The reply being written.
                     if (hasLive) item(key = "live") { LiveReply(controller, household.serverUrl) }
@@ -518,12 +518,15 @@ private fun MessagePieces(content: String, serverUrl: String, cardBackground: Co
  * (`RoomEventLine`). A line about the table opens the context tray.
  */
 @Composable
-private fun RoomLines(lines: List<RoomLine>, memberId: String, onOpenTable: () -> Unit) {
+private fun RoomLines(lines: List<RoomLine>, memberId: String, serverUrl: String, onOpenTable: () -> Unit) {
     if (lines.isEmpty()) return
     val theme = LocalMauriceTheme.current
     val strings = LocalStrings.current
     Column(COLUMN.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (line in lines) {
+            // An entry of Carnet put on the table is a card: what everyone is talking about, in view.
+            val card = line.entryCard
+            if (card != null) { TableEntryCard(line, card, memberId, serverUrl); continue }
             val text = roomLineText(line, memberId) { key, args -> strings(key, *args) }
             if (text.isEmpty()) continue
             Row(
@@ -542,6 +545,48 @@ private fun RoomLines(lines: List<RoomLine>, memberId: String, onOpenTable: () -
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(text, fontSize = 11.5.sp, color = theme.inkMute, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/**
+ * An entry of Carnet someone put on the room's table (`TableEntryCard`): who,
+ * its cover, its title, what kind of thing it is. A tap opens it in the
+ * member's own Carnet, after asking to add it when it is not there yet.
+ */
+@Composable
+private fun TableEntryCard(line: RoomLine, item: RoomLine.Item, memberId: String, serverUrl: String) {
+    val theme = LocalMauriceTheme.current
+    val composer = LocalComposer.current
+    val open = composer?.let { eu.chezmaurice.maurice.composer.rememberTableEntryOpener(it) }
+    val shape = RoundedCornerShape(14.dp)
+    val coverShape = RoundedCornerShape(6.dp)
+    Column(
+        Modifier.widthIn(max = 360.dp).fillMaxWidth().clip(shape).background(theme.bg).border(0.6.dp, theme.rule, shape)
+            .clickable(enabled = open != null) { open?.invoke(item.key, item.title) }.padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(DomainGlyphs.of("tray.full"), null, tint = theme.inkMute, modifier = Modifier.size(11.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(
+                if (line.actor?.id == memberId) L("table.card.by.you") else L("table.card.by", line.actor?.displayName ?: "?"),
+                fontSize = 11.sp, color = theme.inkMute,
+            )
+        }
+        Row(verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(64.dp, 92.dp).clip(coverShape).background(theme.rule.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                val image = item.image?.takeIf { it.isNotEmpty() }?.let { if (it.startsWith("http")) it else serverUrl.trimEnd('/') + it }
+                if (image != null) coil3.compose.AsyncImage(image, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(64.dp, 92.dp))
+                else Icon(DomainGlyphs.of("books.vertical"), null, tint = theme.inkMute, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(item.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = theme.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                item.collection?.let {
+                    Text(L("suggest.kind.$it").uppercase(), fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, letterSpacing = 0.5.sp, color = theme.inkMute)
+                }
             }
         }
     }

@@ -37,7 +37,19 @@ data class RoomLine(
 
     /** [id] comes as a string or a number (a book's is a number). */
     @Serializable
-    data class Item(val type: String = "", val id: JsonPrimitive? = null, val title: String = "")
+    data class Item(
+        val type: String = "", val id: JsonPrimitive? = null, val title: String = "",
+        /** Set when the item is an entry of Carnet (a book, an article, a film…): the thread shows it as a card. */
+        val collection: String? = null,
+        /** Its cover: a path any member of the household can read, or an address. */
+        val image: String? = null,
+    ) {
+        /** The item's key on the table: `<type>:<id>`. */
+        val key: String get() = "$type:${id?.contentOrNull.orEmpty()}"
+    }
+
+    /** An entry of Carnet put on the table: a card, not a line. */
+    val entryCard: Item? get() = data.item?.takeIf { kind == "table_added" && it.collection != null }
 
     val aboutTable: Boolean get() = kind.startsWith("table_")
 }
@@ -54,14 +66,16 @@ data class TableEntry(
     val title: String = "",
     @SerialName("added_by") val addedBy: RoomPerson = RoomPerson(),
     @SerialName("added_at") val addedAt: String = "",
+    /** The entry of Carnet this item is, when it is one: it can be opened, or added to one's own Carnet. */
+    val entry: Entry? = null,
 ) {
+    @Serializable
+    data class Entry(val collection: String = "", val locale: String = "", val slug: String = "", val image: String? = null)
+
     @Serializable
     data class Item(val type: String = "", val id: JsonPrimitive? = null) {
         val rawId: String get() = id?.contentOrNull.orEmpty()
     }
-
-    /** An article, which Carnet can keep a copy of: only `articles/<locale>/<slug>-fiche`. */
-    val isArticle: Boolean get() = item.type == "fiche" && item.rawId.startsWith("articles/") && item.rawId.endsWith("-fiche")
 }
 
 /**
@@ -70,6 +84,14 @@ data class TableEntry(
  * Each line has one place: before the first message dated at or after it. A
  * message not yet dated (the member's own, just sent) takes none.
  */
+/** Where an entry of the table is in the member's own Carnet: `<collection>/<locale>/<slug>`, and its page in their garden. */
+@Serializable
+data class CarnetPlace(val ref: String = "", @SerialName("web_path") val webPath: String? = null)
+
+/** `GET …/table/:key/carnet`: whether the member has the entry, and whether they may add it. */
+@Serializable
+data class CarnetState(@SerialName("in_carnet") val inCarnet: CarnetPlace? = null, @SerialName("can_add") val canAdd: Boolean = false)
+
 fun List<RoomLine>.before(index: Int, messages: List<Message>): List<RoomLine> {
     if (isEmpty()) return emptyList()
     return filter { line ->

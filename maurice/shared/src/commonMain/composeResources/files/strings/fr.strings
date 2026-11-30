@@ -1299,8 +1299,6 @@
 "table.mine" = "Gardé pour moi";
 "table.by" = "posé par %@";
 "table.byYou" = "posé par vous";
-"table.addToCarnet" = "Ajouter à mon Carnet";
-"table.addedToCarnet" = "Dans votre Carnet";
 "table.takeOff" = "Retirer de la table";
 "table.shareThis" = "Partager avec le salon";
 "table.ask.title" = "Pour qui est « %@ » ?";
@@ -1321,3 +1319,9 @@
 "event.left.you" = "Vous avez quitté la conversation";
 "table.failed.title" = "Pas partagé";
 "table.failed.message" = "« %@ » n’a pas pu être posé sur la table. Il est gardé pour vous ; réessayez dans un moment.";
+"table.card.by" = "%@ a posé ceci sur la table";
+"table.card.by.you" = "Vous avez posé ceci sur la table";
+"table.carnet.ask.title" = "Ajouter à votre Carnet ?";
+"table.carnet.ask.message" = "« %@ » rejoindra votre Carnet, avec ce qui en a été écrit, sans les notes de celui qui l’a posé.";
+"table.carnet.ask.add" = "Ajouter";
+"table.carnet.failed" = "Impossible de l’atteindre pour l’instant.";

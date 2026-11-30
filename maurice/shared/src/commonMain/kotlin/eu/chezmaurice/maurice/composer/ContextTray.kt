@@ -218,9 +218,10 @@ fun ContextTray(store: ComposerStore, onDone: (() -> Unit)?, onAddMore: () -> Un
 private fun letterSpacing() = 9.5.sp
 
 /**
- * One item a participant put on the room's table (`TableRow`): what it is,
- * who put it there, and what can be done with it — an article added to one's
- * own Carnet, the item taken off by whoever put it there or opened the room.
+ * One item a participant put on the room's table (`TableRow`): what it is and
+ * who put it there. An entry of Carnet opens on a tap — in one's own Carnet,
+ * after asking to add it when it is not there yet; the ⋯ takes the item off,
+ * for whoever put it there or opened the room.
  */
 @Composable
 private fun TableRow(entry: eu.chezmaurice.core.model.TableEntry, store: ComposerStore, iOpened: Boolean) {
@@ -228,13 +229,14 @@ private fun TableRow(entry: eu.chezmaurice.core.model.TableEntry, store: Compose
     val accent = LocalAccent.current
     val scope = rememberCoroutineScope()
     val mine = entry.addedBy.id == LocalMemberId.current
-    var kept by remember(entry.key) { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
-    val canKeep = entry.isArticle && !mine && !kept
     val canTakeOff = mine || iOpened
+    val openEntry = rememberTableEntryOpener(store)
     val shape = RoundedCornerShape(8.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(theme.bg).border(0.6.dp, accent.copy(alpha = 0.35f), shape).padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
+        Modifier.fillMaxWidth().clip(shape).background(theme.bg).border(0.6.dp, accent.copy(alpha = 0.35f), shape)
+            .clickable(enabled = entry.entry != null) { openEntry(entry.key, entry.title) }
+            .padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Glyph(typeSymbol(ItemType.of(entry.item.type) ?: ItemType.Note, false, ""), legible(accent, theme.isDark), 15.dp)
@@ -243,20 +245,65 @@ private fun TableRow(entry: eu.chezmaurice.core.model.TableEntry, store: Compose
             Text(entry.title, fontSize = 12.5.sp, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Mono(if (mine) L("table.byYou") else L("table.by", entry.addedBy.displayName))
         }
-        if (kept) { Glyph("checkmark", theme.inkMute, 11.dp); Spacer(Modifier.width(4.dp)); Text(L("table.addedToCarnet"), fontSize = 10.5.sp, color = theme.inkMute) }
-        if (canKeep || canTakeOff) Box {
+        if (canTakeOff) Box {
             Box(Modifier.size(32.dp).clip(CircleShape).clickable { open = true }, contentAlignment = Alignment.Center) { Glyph("ellipsis", theme.inkMute, 15.dp) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                if (canKeep) DropdownMenuItem(
-                    text = { Text(L("table.addToCarnet")) },
-                    onClick = { open = false; scope.launch { kept = store.addToCarnet(entry.key) } },
-                )
-                if (canTakeOff) DropdownMenuItem(
+                DropdownMenuItem(
                     text = { Text(L("table.takeOff"), color = MaterialTheme.colorScheme.error) },
                     onClick = { open = false; scope.launch { store.takeOff(entry.key) } },
                 )
             }
         } else Spacer(Modifier.width(10.dp))
+    }
+}
+
+/**
+ * Tapping an entry of the table (`OpensTableEntry`): open it in the member's
+ * Carnet when they have it — the Carnet app where it is installed, else its
+ * page in their garden; otherwise ask "Add to your Carnet?", add it, and open
+ * it. Answers what to call with the item's key and its title.
+ */
+@Composable
+fun rememberTableEntryOpener(store: ComposerStore): (key: String, title: String) -> Unit {
+    val theme = LocalMauriceTheme.current
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    fun show(place: eu.chezmaurice.core.model.CarnetPlace) {
+        val inCarnet = place.ref.isNotEmpty() && runCatching { uri.openUri("carnet://entry/${place.ref}") }.isSuccess
+        if (!inCarnet) place.webPath?.let { runCatching { uri.openUri(it) } }
+    }
+    asking?.let { (key, title) ->
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            containerColor = theme.surface,
+            title = { Text(L("table.carnet.ask.title"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = theme.ink) },
+            text = { Text(L("table.carnet.ask.message", title), fontSize = 13.5.sp, color = theme.inkSoft) },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = null
+                    scope.launch { store.addToCarnet(key)?.let(::show) ?: run { failed = true } }
+                }) { Text(L("table.carnet.ask.add"), fontWeight = FontWeight.SemiBold, color = legible(LocalAccent.current, theme.isDark)) }
+            },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text(L("common.cancel"), color = theme.inkSoft) } },
+        )
+    }
+    if (failed) AlertDialog(
+        onDismissRequest = { failed = false },
+        containerColor = theme.surface,
+        text = { Text(L("table.carnet.failed"), color = theme.ink) },
+        confirmButton = { TextButton(onClick = { failed = false }) { Text("OK", color = theme.ink) } },
+    )
+    return { key, title ->
+        scope.launch {
+            val state = store.carnetState(key)
+            when {
+                state == null -> failed = true
+                state.inCarnet != null -> show(state.inCarnet!!)
+                state.canAdd -> asking = key to title
+            }
+        }
     }
 }
 

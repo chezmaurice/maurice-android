@@ -1299,8 +1299,6 @@
 "table.mine" = "Solo para mí";
 "table.by" = "puesto por %@";
 "table.byYou" = "puesto por ti";
-"table.addToCarnet" = "Añadir a mi Carnet";
-"table.addedToCarnet" = "En tu Carnet";
 "table.takeOff" = "Quitar de la mesa";
 "table.shareThis" = "Compartir con la sala";
 "table.ask.title" = "¿Para quién es «%@»?";
@@ -1321,3 +1319,9 @@
 "event.left.you" = "Saliste de la conversación";
 "table.failed.title" = "No compartido";
 "table.failed.message" = "«%@» no se pudo poner sobre la mesa. Queda solo para ti; inténtalo de nuevo en un momento.";
+"table.card.by" = "%@ puso esto sobre la mesa";
+"table.card.by.you" = "Pusiste esto sobre la mesa";
+"table.carnet.ask.title" = "¿Añadir a tu Carnet?";
+"table.carnet.ask.message" = "«%@» estará en tu Carnet, con lo que se escribió sobre ello, sin las notas de quien lo puso.";
+"table.carnet.ask.add" = "Añadir";
+"table.carnet.failed" = "No se puede abrir ahora mismo.";
