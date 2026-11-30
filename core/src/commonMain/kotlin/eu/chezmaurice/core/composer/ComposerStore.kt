@@ -1,5 +1,6 @@
 package eu.chezmaurice.core.composer
 
+import eu.chezmaurice.core.model.TableEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,14 @@ data class ComposerState(
     val lockedName: String = "",
     val lockedCount: Int = 0,
     val lockedWeight: Int = 0,
+    /** Several people share the conversation: adding an item asks first whether it goes on the table. */
+    val isRoom: Boolean = false,
+    /** The member opened this room: they may take anything off its table. */
+    val iOpened: Boolean = false,
+    /** What is on the room's table, oldest first: in front of everyone, read by Maurice whoever speaks. */
+    val table: List<TableEntry> = emptyList(),
+    /** The entry waiting for "Share with the room" or "Keep for me". */
+    val askToShare: SearchEntry? = null,
 ) {
     /** What Maurice actually loads: the domain's bundle and the member's items. */
     val displayTotal: Int get() = total + lockedWeight
@@ -32,7 +41,12 @@ data class ComposerState(
     val hasContext: Boolean get() = items.isNotEmpty() || lockedCount > 0
 
     fun has(entryId: String) = items.any { it.id == entryId }
+
+    fun onTable(e: SearchEntry) = table.any { it.key == tableKey(e.type, e.rawId) }
 }
+
+/** An item's key on a room's table: `<type>:<id>`. */
+fun tableKey(type: ItemType, rawId: String) = "${type.wire}:$rawId"
 
 /**
  * The context tray of a conversation — what Maurice reads with each of its
@@ -63,21 +77,27 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
         val carried = conversationId == null && id != null && _state.value.items.isNotEmpty()
         conversationId = id
         if (carried) { edit { it }; return }
-        _state.update { it.copy(items = emptyList(), total = 0, over = false, tier = "light") }
+        _state.update { it.copy(items = emptyList(), total = 0, over = false, tier = "light", table = emptyList(), askToShare = null) }
         if (id == null) return
-        load(id)
+        load(id, withTable = true)
     }
 
     /** Read the conversation's saved tray again: the server changed it (an entry let go). */
     fun reload() {
-        conversationId?.let(::load)
+        conversationId?.let { load(it) }
     }
 
-    private fun load(id: String) {
+    /**
+     * The member's own context, weighed. [withTable]: the conversation has
+     * just come on screen, and the room's table is read with it — after the
+     * context and before the weighing, as iOS asks for them.
+     */
+    private fun load(id: String, withTable: Boolean = false) {
         scope.launch {
             edits.withLock {
-                val items = quietly { api.spec(id) } ?: return@withLock
-                if (conversationId != id) return@withLock
+                val items = quietly { api.spec(id) }
+                if (withTable) quietly { api.table(id) }?.let { table -> if (conversationId == id) _state.update { it.copy(table = table) } }
+                if (items == null || conversationId != id) return@withLock
                 _state.update { it.copy(items = items) }
                 reweigh()
             }
@@ -108,12 +128,81 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
         return true
     }
 
+    /** Add an entry. In a room, ask first whether it goes on the table. */
     fun add(e: SearchEntry) {
+        val s = _state.value
+        if (s.has(e.id) || s.onTable(e)) return
+        if (s.isRoom && conversationId != null) { _state.update { it.copy(askToShare = e) }; return }
+        keep(e)
+    }
+
+    /** Add an entry to the member's own context ("Keep for me", or alone). */
+    fun keep(e: SearchEntry) {
+        _state.update { it.copy(askToShare = null) }
         if (_state.value.has(e.id)) return
         edit { it + TrayItem.from(e) }
     }
 
+    /** Tapped in the picker: off if the member holds it, on otherwise; an item on the table stays there. */
     fun toggle(e: SearchEntry) = if (_state.value.has(e.id)) remove(e.id) else add(e)
+
+    // ── A room's table (server: services/composer/roomTable.ts) ──
+    // With several people in the conversation, each item added is either put
+    // on the table — in front of everyone, read by Maurice whoever speaks — or
+    // kept for oneself, as before. The app asks which, every time.
+
+    /** Who is in the conversation changed: whether it is a room, and whether the member opened it. */
+    fun setRoom(isRoom: Boolean, iOpened: Boolean) = _state.update { it.copy(isRoom = isRoom, iOpened = iOpened) }
+
+    /** The room's socket said what is on the table now. */
+    fun setTable(table: List<TableEntry>) = _state.update { it.copy(table = table) }
+
+    /** The question was dismissed: nothing is added. */
+    fun dismissAsk() = _state.update { it.copy(askToShare = null) }
+
+    /** "Share with the room": the entry goes on the table. */
+    suspend fun share(e: SearchEntry) {
+        _state.update { it.copy(askToShare = null) }
+        put(TrayItem.from(e))
+    }
+
+    /**
+     * Put one of the member's own items on the table: it leaves their own
+     * context (the server moves it), so it is not loaded twice.
+     */
+    suspend fun shareOwn(item: TrayItem) {
+        if (!put(item)) return
+        _state.update { s -> s.copy(items = s.items.filterNot { it.id == item.id }) }
+        edits.withLock { reweigh() }
+    }
+
+    private suspend fun put(item: TrayItem): Boolean {
+        val id = conversationId ?: return false
+        val table = quietly { api.putOnTable(id, item) } ?: return false
+        if (conversationId == id) _state.update { it.copy(table = table) }
+        return true
+    }
+
+    fun loadTable() {
+        val id = conversationId ?: return
+        scope.launch {
+            val table = quietly { api.table(id) } ?: return@launch
+            if (conversationId == id) _state.update { it.copy(table = table) }
+        }
+    }
+
+    /** Take an item off the table — for whoever put it there, or opened the room. */
+    suspend fun takeOff(key: String) {
+        val id = conversationId ?: return
+        val table = quietly { api.takeOffTable(id, key) } ?: return
+        if (conversationId == id) _state.update { it.copy(table = table) }
+    }
+
+    /** "Add to my Carnet": the member's own copy of an article on the table. */
+    suspend fun addToCarnet(key: String): Boolean {
+        val id = conversationId ?: return false
+        return quietly { api.addTableItemToCarnet(id, key) } != null
+    }
 
     fun remove(id: String) = edit { list -> list.filterNot { it.id == id } }
 

@@ -114,6 +114,8 @@ data class ConversationDetail(
     /** Received from another household, read-only (see [Conversation.readOnly]). */
     @SerialName("read_only") val readOnly: Boolean? = null,
     @SerialName("imported_from") val importedFrom: String? = null,
+    /** What happened besides what was said (a room's table, its people). Absent from an older server. */
+    val events: List<RoomLine>? = null,
 )
 
 @Serializable

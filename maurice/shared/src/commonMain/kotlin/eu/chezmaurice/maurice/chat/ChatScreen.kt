@@ -1,5 +1,9 @@
 package eu.chezmaurice.maurice.chat
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextAlign
+import eu.chezmaurice.core.model.before
+import eu.chezmaurice.core.model.RoomLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.DisposableEffect
@@ -151,6 +155,8 @@ fun ChatScreen(
     // Changes twice a turn; the text itself is read only by the reply row.
     val hasLive by controller.hasLive.collectAsState()
     var showDetails by remember { mutableStateOf(false) }
+    // Tapping a line about the room's table asks for the tray, which lives below the thread.
+    var trayOpenRequest by remember(state.activeId) { mutableStateOf(0) }
     var showSuggestions by remember { mutableStateOf(false) }
     // The message being reported, when the report dialog is open.
     var reporting by remember { mutableStateOf<String?>(null) }
@@ -212,7 +218,9 @@ fun ChatScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 state.loadingMessages -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), color = theme.inkMute, strokeWidth = 2.dp)
-                state.messages.isEmpty() && !hasLive -> {
+                // A room whose only lines are events (someone added, an item put on
+                // the table) is a thread already, not the empty page.
+                state.messages.isEmpty() && state.lines.isEmpty() && !hasLive -> {
                     // A conversation of a domain or a companion greets with it; it is
                     // armed before the first send, bound after.
                     val bound = LocalDomains.current?.state?.collectAsState()?.value?.row(state.mauriceId)
@@ -225,10 +233,18 @@ fun ChatScreen(
                     messages = state.messages,
                     memberId = member.id,
                     turnLive = hasLive || state.turnRunning,
-                    rowsAfter = if (hasLive || state.othersSummoned) 1 else 0,
+                    rowsAfter = (if (hasLive || state.othersSummoned) 1 else 0) + (if (state.messages.isEmpty() && state.lines.isNotEmpty()) 1 else 0),
                 ) {
-                    items(state.messages, key = { it.id }) { message ->
+                    // What happened in the room besides what was said, each line where
+                    // its date puts it: inside the row of the message it comes before
+                    // (after the last one, for the newest), so the rows stay the messages.
+                    val openTable: () -> Unit = { trayOpenRequest += 1 }
+                    if (state.messages.isEmpty() && state.lines.isNotEmpty()) item(key = "lines") {
+                        RoomLines(state.lines, member.id, openTable)
+                    }
+                    itemsIndexed(state.messages, key = { _, it -> it.id }) { index, message ->
                         val last = message.id == state.messages.lastOrNull()?.id
+                        RoomLines(state.lines.before(index, state.messages), member.id, openTable)
                         MessageRow(
                             message, household.serverUrl, mine = message.authorId == member.id,
                             onRegenerate = if (last && message.isAssistant && !hasLive) controller::regenerate else null,
@@ -246,6 +262,7 @@ fun ChatScreen(
                             onReportReply = if (message.isAssistant && !message.id.startsWith("local-")) ({ reportingReply = message.id }) else null,
                             onBlock = { message.authorId?.let { blockScope.launch { controller.block(it) } } },
                         )
+                        if (last) RoomLines(state.lines.before(state.messages.size, state.messages), member.id, openTable)
                     }
                     // The reply being written.
                     if (hasLive) item(key = "live") { LiveReply(controller, household.serverUrl) }
@@ -273,6 +290,15 @@ fun ChatScreen(
         // What Maurice reads with this conversation's turns.
         val composer = LocalComposer.current
         var trayOpen by remember(state.activeId) { mutableStateOf(false) }
+        // A line about the table opens the tray, where the item is.
+        LaunchedEffect(trayOpenRequest) { if (trayOpenRequest > 0) trayOpen = true }
+        // A room asks, at every item added, whether it goes on the table; its
+        // opener may take anything off it. The table follows the socket.
+        val isRoom = state.participants.size > 1
+        val iOpened = state.participants.any { it.memberId == member.id && it.role == "owner" }
+        LaunchedEffect(composer, isRoom, iOpened) { composer?.setRoom(isRoom, iOpened) }
+        LaunchedEffect(composer, state.table) { state.table?.let { composer?.setTable(it) } }
+        if (composer != null) eu.chezmaurice.maurice.composer.ShareAskDialog(composer)
         var addingContext by remember { mutableStateOf(false) }
         var showTools by remember { mutableStateOf(false) }
         val composerState = composer?.state?.collectAsState()?.value
@@ -483,6 +509,64 @@ private fun MessagePieces(content: String, serverUrl: String, cardBackground: Co
                 )
             }
         }
+    }
+}
+
+/**
+ * The lines of a room that are not messages — "Anna put « Allotment » on the
+ * table", "Anna added Ben": centred, small, between the messages
+ * (`RoomEventLine`). A line about the table opens the context tray.
+ */
+@Composable
+private fun RoomLines(lines: List<RoomLine>, memberId: String, onOpenTable: () -> Unit) {
+    if (lines.isEmpty()) return
+    val theme = LocalMauriceTheme.current
+    val strings = LocalStrings.current
+    Column(COLUMN.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (line in lines) {
+            val text = roomLineText(line, memberId) { key, args -> strings(key, *args) }
+            if (text.isEmpty()) continue
+            Row(
+                Modifier.clip(CircleShape).background(theme.bg.copy(alpha = 0.6f)).border(0.5.dp, theme.rule, CircleShape)
+                    .clickable(enabled = line.aboutTable, onClick = onOpenTable).padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    DomainGlyphs.of(when (line.kind) {
+                        "table_added" -> "tray.full"
+                        "table_removed" -> "tray.and.arrow.up"
+                        "joined" -> "person.badge.plus"
+                        else -> "minus.circle"
+                    }),
+                    null, tint = theme.inkMute, modifier = Modifier.size(11.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(text, fontSize = 11.5.sp, color = theme.inkMute, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/**
+ * A room's line in words. Each sentence has its own form when "you" did it
+ * or had it done to you: the verb agrees ("Vous avez posé", "Anna vous a
+ * ajouté"). Empty for a kind this app does not know.
+ */
+internal fun roomLineText(line: RoomLine, memberId: String, words: (String, Array<Any?>) -> String): String {
+    val byMe = line.actor?.id == memberId
+    val who = line.actor?.displayName ?: "?"
+    val title = line.data.item?.title.orEmpty()
+    val member = line.data.member?.displayName ?: "?"
+    return when (line.kind) {
+        "table_added", "table_removed" ->
+            if (byMe) words("event.${line.kind}.you", arrayOf(title)) else words("event.${line.kind}", arrayOf(who, title))
+        "joined", "removed" -> when {
+            byMe -> words("event.${line.kind}.you", arrayOf(member))
+            line.data.member?.id == memberId -> words("event.${line.kind}.toyou", arrayOf(who))
+            else -> words("event.${line.kind}", arrayOf(who, member))
+        }
+        "left" -> if (byMe) words("event.left.you", emptyArray()) else words("event.left", arrayOf(who))
+        else -> ""
     }
 }
 

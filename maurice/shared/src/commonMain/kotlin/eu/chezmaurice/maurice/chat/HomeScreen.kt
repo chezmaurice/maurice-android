@@ -189,6 +189,7 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         LocalComposerFactory provides { ComposerStore(ComposerApi(session.api()!!), scope) },
         LocalAccent provides hexColor(member.avatarColor),
         LocalAiConsent provides consent,
+        eu.chezmaurice.maurice.composer.LocalMemberId provides member.id,
         LocalBudget provides budget,
         LocalOpenBudget provides openBudget,
         LocalAppLanguage provides appLanguage(session),

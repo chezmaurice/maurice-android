@@ -12,7 +12,7 @@
     "server with trailing slash" : "https://maison.example//join?code=ABCD1234"
   },
   "source" : {
-    "commit" : "ddcb483",
+    "commit" : "ddcb483+dirty",
     "repo" : "maurice"
   }
 }

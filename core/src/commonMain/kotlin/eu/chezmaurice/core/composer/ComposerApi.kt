@@ -1,5 +1,6 @@
 package eu.chezmaurice.core.composer
 
+import eu.chezmaurice.core.model.TableEntry
 import eu.chezmaurice.core.net.ApiClient
 import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLParameter
@@ -68,6 +69,17 @@ data class BookChapter(
 )
 
 @Serializable private data class Chapters(val chapters: List<BookChapter> = emptyList())
+
+@Serializable private data class TableAnswer(val table: List<TableEntry> = emptyList())
+
+/** A table key in a path: everything but letters and digits percent-encoded, as iOS sends it. */
+internal fun tableKeyPath(key: String): String = buildString {
+    for (byte in key.encodeToByteArray()) {
+        val c = byte.toInt().toChar()
+        if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9') append(c)
+        else append('%').append((byte.toInt() and 0xff).toString(16).uppercase().padStart(2, '0'))
+    }
+}
 
 /** What `/weigh` and a save answer: the items in request order, and the total. */
 data class Weighing(val items: List<JsonObject>, val total: Int, val over: Boolean, val tier: String)
@@ -142,6 +154,24 @@ class ComposerApi(private val api: ApiClient) {
         api.send(HttpMethod.Patch, "/api/conversations/$conversationId/tool-families", buildJsonObject {
             put("families", families?.let { JsonArray(it.map(::JsonPrimitive)) } ?: kotlinx.serialization.json.JsonNull)
         })
+    }
+
+    // ── A room's table ─────────────────────────────────────
+
+    suspend fun table(conversationId: String): List<TableEntry> =
+        api.get<TableAnswer>("/api/v1/composer/context/$conversationId/table").table
+
+    /** Put an item on the table: it leaves the member's own context (the server moves it). */
+    suspend fun putOnTable(conversationId: String, item: TrayItem): List<TableEntry> =
+        api.post<TableAnswer>("/api/v1/composer/context/$conversationId/table", buildJsonObject { put("item", item.payload()) }).table
+
+    /** For whoever put it there, or opened the room; 403 `not_yours` otherwise. */
+    suspend fun takeOffTable(conversationId: String, key: String): List<TableEntry> =
+        api.decode<TableAnswer>(api.send(HttpMethod.Delete, "/api/v1/composer/context/$conversationId/table/${tableKeyPath(key)}")).table
+
+    /** The member's own copy of an article on the table (202; 409 `own`, 422 `not_an_article`). */
+    suspend fun addTableItemToCarnet(conversationId: String, key: String) {
+        api.send(HttpMethod.Post, "/api/v1/composer/context/$conversationId/table/${tableKeyPath(key)}/carnet", JsonObject(emptyMap()))
     }
 
     /** ISO 8601 with its zone, with or without fractions: what iOS reads as a date; anything else is none. */

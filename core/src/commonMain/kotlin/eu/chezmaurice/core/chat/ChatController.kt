@@ -54,6 +54,13 @@ data class ChatState(
     val activeId: String? = null,
     val messages: List<Message> = emptyList(),
     val participants: List<Participant> = emptyList(),
+    /**
+     * The lines of the open room's thread that are not messages: an item put
+     * on the table or taken off, someone joining or leaving.
+     */
+    val lines: List<eu.chezmaurice.core.model.RoomLine> = emptyList(),
+    /** The room's table as its socket last told it — the composer follows it. Null until the socket says something. */
+    val table: List<eu.chezmaurice.core.model.TableEntry>? = null,
     val loadingMessages: Boolean = false,
     /**
      * A turn is running: the composer offers ⏹. What it writes is not here
@@ -326,6 +333,8 @@ class ChatController(
         when (event) {
             is RoomEvent.Participants -> _state.update { it.copy(participants = event.participants) }
             is RoomEvent.Summoned -> if (event.by != memberId) _state.update { it.copy(othersSummoned = true) }
+            is RoomEvent.Line -> _state.update { s -> if (s.lines.any { it.id == event.line.id }) s else s.copy(lines = s.lines + event.line) }
+            is RoomEvent.Table -> _state.update { it.copy(table = event.table) }
             is RoomEvent.NewMessage -> {
                 val m = event.message
                 // Our own turn's reply comes on the socket before `done`: the
@@ -412,7 +421,7 @@ class ChatController(
         if (_state.value.activeId == id && _state.value.messages.isNotEmpty()) return
         turn?.cancel()
         clearTurn()
-        _state.update { it.copy(activeId = id, armedMauriceId = null, messages = emptyList(), participants = emptyList(), error = null, othersSummoned = false, loadingMessages = true, activeEntry = null) }
+        _state.update { it.copy(activeId = id, armedMauriceId = null, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, error = null, othersSummoned = false, loadingMessages = true, activeEntry = null) }
         watchRoom(id)
         scope.launch {
             report { reload(id) }
@@ -437,7 +446,7 @@ class ChatController(
     fun startNew(mauriceId: String? = null) {
         turn?.cancel()
         clearTurn()
-        _state.update { it.copy(activeId = null, armedMauriceId = mauriceId, messages = emptyList(), participants = emptyList(), error = null, othersSummoned = false, activeEntry = null) }
+        _state.update { it.copy(activeId = null, armedMauriceId = mauriceId, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, error = null, othersSummoned = false, activeEntry = null) }
         watchRoom(null)
     }
 
@@ -628,7 +637,7 @@ class ChatController(
         if (next == null) { startNew(); return }
         turn?.cancel()
         clearTurn()
-        _state.update { it.copy(activeId = next, messages = emptyList(), participants = emptyList(), othersSummoned = false, activeEntry = null) }
+        _state.update { it.copy(activeId = next, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, othersSummoned = false, activeEntry = null) }
         watchRoom(next)
         scope.launch { report { reload(next) } }
     }
@@ -641,6 +650,7 @@ class ChatController(
             _state.update { s ->
                 s.copy(
                     messages = thread, participants = detail.participants, activeEntry = detail.entry,
+                    lines = detail.events ?: s.lines,
                     conversations = s.conversations.map { if (it.id == id) it.copy(entryRef = detail.entry?.ref) else it },
                     receivedFrom = if (detail.readOnly == true) s.receivedFrom + (id to (detail.importedFrom ?: "")) else s.receivedFrom - id,
                 )
