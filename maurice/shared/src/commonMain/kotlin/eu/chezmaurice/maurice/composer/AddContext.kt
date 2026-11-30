@@ -160,8 +160,18 @@ fun AddContextSheet(store: ComposerStore, onDismiss: () -> Unit) {
 @Composable
 fun ShareAskDialog(store: ComposerStore) {
     val state by store.state.collectAsState()
-    val entry = state.askToShare ?: return
     val theme = LocalMauriceTheme.current
+    // A share that did not go through: said, the item kept for the member instead.
+    state.shareFailed?.let { title ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = store::dismissShareFailed,
+            containerColor = theme.surface,
+            title = { Text(L("table.failed.title"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = theme.ink) },
+            text = { Text(L("table.failed.message", title), fontSize = 13.5.sp, color = theme.inkSoft) },
+            confirmButton = { TextButton(onClick = store::dismissShareFailed) { Text("OK", color = theme.ink) } },
+        )
+    }
+    val entry = state.askToShare ?: return
     val accent = legible(LocalAccent.current, theme.isDark)
     val scope = rememberCoroutineScope()
     androidx.compose.material3.AlertDialog(

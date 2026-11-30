@@ -103,6 +103,7 @@ class RoomTableTest {
 
         // Several people: asked, and nothing is added until answered.
         store.setRoom(isRoom = true, iOpened = false)
+        withContext(Dispatchers.Default) { withTimeout(5_000) { store.state.first { it.tableAvailable } } }
         store.add(dune)
         assertEquals(dune, store.state.value.askToShare)
         assertTrue(store.state.value.items.isEmpty())
@@ -128,5 +129,42 @@ class RoomTableTest {
         store.keep(dune)
         assertTrue(store.state.value.has(dune.id))
         withContext(Dispatchers.Default) { withTimeout(5_000) { store.state.first { s -> s.items.size == 1 } } }
+    }
+
+    @Test fun aServerWithoutTheTableAsksNothingAndAFailedShareKeepsTheItem() = runTest {
+        var tableAnswers = HttpStatusCode.NotFound
+        val http = HttpClient(MockEngine { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Post && path.endsWith("/table") -> respond("""{"error":"down"}""", HttpStatusCode.BadGateway, json)
+                path.endsWith("/table") -> if (tableAnswers == HttpStatusCode.OK) respond("""{"table":[]}""", HttpStatusCode.OK, json) else respond("""{"error":"Not found","code":"unknown_route"}""", tableAnswers, json)
+                path.endsWith("/weigh") -> respond("""{"items":[],"total":0,"over":false,"tier":"light"}""", HttpStatusCode.OK, json)
+                else -> respond("""{"items":[]}""", HttpStatusCode.OK, json)
+            }
+        }) { expectSuccess = false; install(ContentNegotiation) { json(MauriceJson) } }
+        val store = ComposerStore(ComposerApi(ApiClient("https://maison.test", "t", http)), CoroutineScope(Dispatchers.Default.limitedParallelism(1)))
+        val dune = SearchEntry(ItemType.Fiche, "articles/fr/dune-fiche", "Dune")
+
+        // An older household: a room all the same, but nothing is asked.
+        store.bind("c1")
+        store.setRoom(isRoom = true, iOpened = false)
+        withContext(Dispatchers.Default) { kotlinx.coroutines.delay(300) }
+        store.add(dune)
+        assertNull(store.state.value.askToShare)
+        assertTrue(store.state.value.has(dune.id))
+
+        // The table is there, the share is refused: said, and the item kept for the member.
+        tableAnswers = HttpStatusCode.OK
+        store.bind("c2")
+        store.setRoom(isRoom = true, iOpened = false)
+        withContext(Dispatchers.Default) { withTimeout(5_000) { store.state.first { it.tableAvailable } } }
+        store.add(dune)
+        assertEquals(dune, store.state.value.askToShare)
+        store.share(dune)
+        assertEquals("Dune", store.state.value.shareFailed)
+        assertTrue(store.state.value.has(dune.id))
+        assertTrue(store.state.value.table.isEmpty())
+        store.dismissShareFailed()
+        assertNull(store.state.value.shareFailed)
     }
 }
