@@ -267,7 +267,7 @@ class ComposerStore(private val api: ComposerApi, private val scope: CoroutineSc
         try { true to api.linkCarnetState(url) } catch (e: CancellationException) { throw e } catch (_: Throwable) { false to null }
 
     /** Save the page to the member's Carnet; where it now is, or null when it could not be. */
-    suspend fun addLinkToCarnet(url: String): eu.chezmaurice.core.model.CarnetPlace? = quietly { api.addLinkToCarnet(url) }
+    suspend fun addLinkToCarnet(url: String): eu.chezmaurice.core.model.CarnetPlace? = quietly { api.addLinkToCarnet(url, conversationId) }
 
     /** "Add to your Carnet": where the entry now is in the member's Carnet, or null when it could not be added. */
     suspend fun addToCarnet(key: String): eu.chezmaurice.core.model.CarnetPlace? {
