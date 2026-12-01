@@ -195,8 +195,12 @@ class ComposerApi(private val api: ApiClient) {
         api.get<CarnetState>("/api/v1/links/carnet?url=${tableKeyPath(url)}").inCarnet
 
     /** Save the page to the member's Carnet: where it now is (201), or already was (409 `already`). */
-    suspend fun addLinkToCarnet(url: String): CarnetPlace? = try {
-        api.post<CarnetState>("/api/v1/links/carnet", buildJsonObject { put("url", url) }, timeoutMillis = 45_000).inCarnet
+    suspend fun addLinkToCarnet(url: String, conversationId: String? = null): CarnetPlace? = try {
+        api.post<CarnetState>("/api/v1/links/carnet", buildJsonObject {
+            put("url", url)
+            // The conversation the card is in: the server saves the page as the member who shared it there sent it.
+            conversationId?.let { put("conversation_id", it) }
+        }, timeoutMillis = 45_000).inCarnet
     } catch (e: eu.chezmaurice.core.net.ApiError) {
         if (e.status == 409) linkCarnetState(url) else throw e
     }

@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -172,5 +174,25 @@ class RoomTableTest {
         assertTrue(store.state.value.table.isEmpty())
         store.dismissShareFailed()
         assertNull(store.state.value.shareFailed)
+    }
+
+    /** Hugo, 1 December 2026: the page shared from a browser is the sharer's and the conversation's own. */
+    @Test fun savingALinkCardNamesItsConversation() = runTest {
+        val bodies = mutableListOf<String>()
+        val http = HttpClient(MockEngine { request ->
+            if (request.method == HttpMethod.Post && request.url.encodedPath == "/api/v1/links/carnet") {
+                bodies += (request.body as TextContent).text
+                respond("""{"in_carnet":{"ref":"articles/fr/dune","web_path":"/carnet/articles/dune"},"can_add":false}""", HttpStatusCode.Created, json)
+            } else respond("""{"items":[],"table":[],"total":0,"over":false,"tier":"light"}""", HttpStatusCode.OK, json)
+        }) { expectSuccess = false; install(ContentNegotiation) { json(MauriceJson) } }
+        val store = ComposerStore(ComposerApi(ApiClient("https://maison.test", "t", http)), CoroutineScope(Dispatchers.Default.limitedParallelism(1)))
+
+        // Outside a conversation, the address alone.
+        assertEquals("articles/fr/dune", store.addLinkToCarnet("https://example.org/dune")?.ref)
+        store.bind("c7")
+        assertEquals("articles/fr/dune", store.addLinkToCarnet("https://example.org/dune")?.ref)
+        val sent = bodies.map { MauriceJson.parseToJsonElement(it).jsonObject }
+        assertEquals(listOf(null, "c7"), sent.map { it["conversation_id"]?.jsonPrimitive?.content })
+        assertTrue(sent.all { it["url"]?.jsonPrimitive?.content == "https://example.org/dune" })
     }
 }
