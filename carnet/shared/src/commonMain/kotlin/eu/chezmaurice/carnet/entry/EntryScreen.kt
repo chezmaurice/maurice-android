@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -174,6 +175,8 @@ fun EntryScreen(session: Session, nav: Navigator, initial: ShelfEntry, asFiche: 
     }
     // Opened straight from elsewhere (the Maurice app), before the shelf was read: whether the
     // member has a site is learnt from it, which decides whether a draft card may be shared.
+    // A guest has no garden: no site to publish to, no vault, no page in the browser (3 December 2026).
+    val guest = session.state.collectAsState().value.activeMember?.role == eu.chezmaurice.core.model.Role.Guest
     LaunchedEffect(Unit) {
         if (nav.username.isNotEmpty()) return@LaunchedEffect
         runCatching { garden.shelf().first.garden }.getOrNull()?.let { nav.username = it.username; nav.site = it.site }
@@ -227,7 +230,7 @@ fun EntryScreen(session: Session, nav: Navigator, initial: ShelfEntry, asFiche: 
             if (!entry.isForeign && !entry.isLibraryOnly) { Spacer(Modifier.width(8.dp)); GridIconButton(DomainGlyphs.of("person.badge.plus"), L("entry.share.button")) { sharing = true } }
             // The card — the shared face, when it is the one shown and says something — through the system's share sheet.
             val card = detail?.shared
-            if (!articlePage && face == Face.Shared && cardCanBeShared(card, hasSite = nav.site != null || nav.username.isEmpty() /* not known yet: as if it had one */)) { Spacer(Modifier.width(8.dp)); ShareCardButton(entry, card!!) }
+            if (!articlePage && face == Face.Shared && cardCanBeShared(card, hasSite = !guest && (nav.site != null || nav.username.isEmpty() /* not known yet: as if it had one */))) { Spacer(Modifier.width(8.dp)); ShareCardButton(entry, card!!) }
             if (!entry.isForeign) {
                 Spacer(Modifier.width(8.dp))
                 MoreMenu(session, nav, entry, detail, face, working, onUnpublish = { confirmUnpublish = true }, onLinkBook = { linkingBook = true }, onRefresh = {
@@ -260,7 +263,7 @@ fun EntryScreen(session: Session, nav: Navigator, initial: ShelfEntry, asFiche: 
         // The footer: write on the face on show.
         Box(Modifier.fillMaxWidth().background(theme.surface).navigationBarsPadding().padding(horizontal = 16.dp)) {
             if (articlePage || face == Face.Mine) WritePanel(onNote = { composing = true }, onAsk = if (entry.isLibraryOnly || entry.isForeign) null else ask)
-            else SharedPanel(entry, detail, deploy, lastPublish, landed, working, writeError, hasSite = nav.site != null,
+            else SharedPanel(entry, detail, deploy, lastPublish, landed, working, writeError, hasSite = !guest && nav.site != null,
                 onEdit = { editing = true }, onPublish = { confirmPublish = true }, onUnpublish = { confirmUnpublish = true }, onOpen = { uri.openUri(it) })
         }
     }
@@ -606,13 +609,15 @@ private fun MoreMenu(session: Session, nav: Navigator, entry: ShelfEntry, detail
     val clipboard = LocalClipboard.current
     var open by remember { mutableStateOf(false) }
     val file = (if (face == Face.Mine) detail?.mine?.file else detail?.shared?.file)?.takeIf { it.isNotEmpty() } ?: detail?.shared?.file?.takeIf { it.isNotEmpty() } ?: detail?.mine?.file?.takeIf { it.isNotEmpty() }
-    val web = (if (face == Face.Mine) detail?.mine?.webPath else detail?.shared?.webPath) ?: detail?.shared?.webPath ?: detail?.mine?.webPath
+    // A guest has no garden: the site would answer "Site not available" (3 December 2026).
+    val guest = session.state.collectAsState().value.activeMember?.role == eu.chezmaurice.core.model.Role.Guest
+    val web = if (guest) null else (if (face == Face.Mine) detail?.mine?.webPath else detail?.shared?.webPath) ?: detail?.shared?.webPath ?: detail?.mine?.webPath
     Box {
         if (working) Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = theme.inkMute) }
         else GridIconButton(Icons.Default.MoreVert, L("entry.menu.more"), enabled = !entry.isLibraryOnly) { open = true }
         DropdownMenu(open, { open = false }, containerColor = theme.surface) {
             // Whichever face is up: a published entry can be taken off from either.
-            if (detail?.shared?.published == true && nav.site != null) DropdownMenuItem(text = { Text(L("entry.menu.unpublish")) }, onClick = { open = false; onUnpublish() })
+            if (detail?.shared?.published == true && nav.site != null && !guest) DropdownMenuItem(text = { Text(L("entry.menu.unpublish")) }, onClick = { open = false; onUnpublish() })
             DropdownMenuItem(text = { Text(L("entry.menu.refresh")) }, onClick = { open = false; onRefresh() })
             // A book: the library's copy it is about, when the title did not find it, or found the wrong one.
             if (entry.collection == "books") DropdownMenuItem(
@@ -620,7 +625,7 @@ private fun MoreMenu(session: Session, nav: Navigator, entry: ShelfEntry, detail
                 onClick = { open = false; onLinkBook() },
             )
             if (web != null) DropdownMenuItem(text = { Text(L("entry.menu.browser")) }, onClick = { open = false; scope.launch { session.signedInUrl(web)?.let(uri::openUri) } })
-            if (file != null && nav.username.isNotEmpty()) {
+            if (file != null && nav.username.isNotEmpty() && !guest) {
                 val obsidian = "obsidian://open?vault=${nav.username}&file=" + file.removeSuffix(".md").encodeUrl()
                 DropdownMenuItem(text = { Text(L("entry.menu.obsidian")) }, onClick = { open = false; runCatching { uri.openUri(obsidian) } })
                 DropdownMenuItem(text = { Text(L("entry.menu.obsidian_link")) }, onClick = { open = false; scope.launch { clipboard.setClipEntry(plainTextClip(obsidian)) } })
