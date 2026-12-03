@@ -16,6 +16,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -489,7 +491,9 @@ class Session(
         forgetTokens(household.id, memberId)
         onMemberGone?.invoke(household.id, memberId)
         setActive(household.id, null)
-        closures.flush()
+        // Not cancelled with the screen that asked: the sign-out button's screen goes
+        // away as soon as the member is out, and took the requests with it (3 December 2026).
+        withContext(NonCancellable) { closures.flush() }
     }
 
     /** The member's account is gone (deleted from My data): forget them on this device. */
@@ -517,7 +521,9 @@ class Session(
             val rest = state.households.filterNot { it.id == householdId }
             state.copy(households = rest, currentId = if (state.currentId == householdId) rest.firstOrNull()?.id else state.currentId)
         }
-        closures.flush()
+        // Not cancelled with the screen that asked: the sign-out button's screen goes
+        // away as soon as the member is out, and took the requests with it (3 December 2026).
+        withContext(NonCancellable) { closures.flush() }
     }
 
     /** Sessions never expire: a 401 means revoked. Drop the token, back to the picker. */

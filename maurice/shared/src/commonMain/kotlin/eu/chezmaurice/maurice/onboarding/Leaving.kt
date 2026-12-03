@@ -39,7 +39,7 @@ fun ForgetHouseholdDialog(session: Session, household: Household, pending: Int =
         },
         confirmButton = {
             // Dismissed once done: leaving composition first would cancel the sign-outs on the server.
-            TextButton(onClick = { scope.launch { session.disconnect(household.id); onDismiss() } }) {
+            TextButton(onClick = { scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { session.disconnect(household.id); onDismiss() } }) {
                 Text(L("household.forget.confirm"), color = Color(0xFFC0392B))
             }
         },
