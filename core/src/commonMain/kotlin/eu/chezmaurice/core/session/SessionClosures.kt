@@ -5,6 +5,7 @@ import eu.chezmaurice.core.store.KeyValueStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -40,7 +41,13 @@ class SessionClosures(
     private val send: suspend (Pending) -> Outcome,
 ) {
     @Serializable
-    data class Pending(val server: String, val token: String, /** Milliseconds. */ val since: Long)
+    data class Pending(
+        val server: String,
+        val token: String,
+        /** Milliseconds. */ val since: Long,
+        /** This device's push address, to take off the member's list before the session closes; null when it has none. */
+        val push: String? = null,
+    )
 
     /** What the server answered to a closure. */
     enum class Outcome {
@@ -55,11 +62,11 @@ class SessionClosures(
     val pending: List<Pending> get() = load()
 
     /** Give a session up: written down before this returns — the caller erases the token next. */
-    fun record(server: String, token: String) {
+    fun record(server: String, token: String, push: String? = null) {
         if (server.isEmpty() || token.isEmpty()) return
         val list = load()
         if (list.any { it.server == server && it.token == token }) return
-        save(list + Pending(server, token, now()))
+        save(list + Pending(server, token, now(), push?.ifEmpty { null }))
     }
 
     /**
@@ -100,6 +107,14 @@ class SessionClosures(
          * already closed, not a session to report as refused.
          */
         suspend fun post(http: HttpClient, entry: Pending): Outcome = try {
+            // The push address first: once the session is closed, nothing may take it off.
+            if (entry.push != null) {
+                val unregistered = http.delete(entry.server.trimEnd('/') + "/api/users/me/device-token/" + encodeQueryValue(entry.push)) {
+                    bearerAuth(entry.token)
+                    timeout { requestTimeoutMillis = 15_000; socketTimeoutMillis = 15_000 }
+                }
+                if (unregisterOutcome(unregistered.status.value) == Outcome.Retry) return Outcome.Retry
+            }
             val response = http.post(entry.server.trimEnd('/') + "/api/auth/logout") {
                 bearerAuth(entry.token)
                 timeout { requestTimeoutMillis = 15_000; socketTimeoutMillis = 15_000 }
@@ -111,6 +126,14 @@ class SessionClosures(
         } catch (_: Exception) {
             Outcome.Retry
         }
+
+        /**
+         * The push address taken off: done, or nothing left to take off (404),
+         * or a session already closed (401, whose push list the server
+         * dropped with it). A server error or a refusal to wait: again.
+         */
+        fun unregisterOutcome(status: Int): Outcome =
+            if (status in 200..299 || status == 401 || status == 404) Outcome.Closed else Outcome.Retry
 
         /**
          * A success counts only when it is the server's own (`{"ok": true}`):

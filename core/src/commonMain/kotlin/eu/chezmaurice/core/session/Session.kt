@@ -12,6 +12,7 @@ import eu.chezmaurice.core.net.ApiError
 import eu.chezmaurice.core.net.MauriceJson
 import eu.chezmaurice.core.store.KeyValueStore
 import io.ktor.client.HttpClient
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.random.Random
 
@@ -481,8 +485,8 @@ class Session(
     suspend fun signOut() {
         val household = _state.value.current ?: return
         val memberId = household.activeMemberId ?: return
-        token(household.id, memberId)?.let { closures.record(household.serverUrl, it) }
-        putToken(household.id, memberId, null)
+        token(household.id, memberId)?.let { closures.record(household.serverUrl, it, pushEndpoint()) }
+        forgetTokens(household.id, memberId)
         onMemberGone?.invoke(household.id, memberId)
         setActive(household.id, null)
         closures.flush()
@@ -491,7 +495,7 @@ class Session(
     /** The member's account is gone (deleted from My data): forget them on this device. */
     fun disconnectMember(householdId: String, memberId: String) {
         // The server closed their sessions with the account; told all the same, at the next pass.
-        household(householdId)?.let { h -> token(householdId, memberId)?.let { closures.record(h.serverUrl, it) } }
+        household(householdId)?.let { h -> token(householdId, memberId)?.let { closures.record(h.serverUrl, it, pushEndpoint()) } }
         putToken(householdId, memberId, null)
         onMemberGone?.invoke(householdId, memberId)
         updateHousehold(householdId) { h ->
@@ -504,9 +508,8 @@ class Session(
         val household = household(householdId) ?: return
         for (member in household.members) {
             onMemberGone?.invoke(householdId, member.id)
-            val token = token(householdId, member.id) ?: continue
-            closures.record(household.serverUrl, token)
-            putToken(householdId, member.id, null)
+            token(householdId, member.id)?.let { closures.record(household.serverUrl, it, pushEndpoint()) }
+            forgetTokens(householdId, member.id)
         }
         store.put("$prefix.pending.$householdId", null)
         store.putSecret("$prefix.pending-token.$householdId", null)
@@ -538,6 +541,8 @@ class Session(
      * a notification's tap find its household.
      */
     suspend fun registerPush(endpoint: String, p256dh: String, auth: String, platform: String = "android") {
+        // Kept to take it off a household's list when its member signs out (SessionClosures).
+        store.putSecret("$prefix.push-endpoint", endpoint)
         for (household in _state.value.households) {
             val memberId = household.activeMemberId ?: continue
             val token = token(household.id, memberId) ?: continue
@@ -552,6 +557,7 @@ class Session(
 
     /** Forget this device's push address everywhere (the distributor dropped it). */
     suspend fun unregisterPush(endpoint: String) {
+        if (pushEndpoint() == endpoint) store.putSecret("$prefix.push-endpoint", null)
         for (household in _state.value.households) {
             val memberId = household.activeMemberId ?: continue
             val token = token(household.id, memberId) ?: continue
@@ -559,15 +565,22 @@ class Session(
         }
     }
 
+    /** This device's push address as last declared to the households, or null. */
+    fun pushEndpoint(): String? = store.getSecret("$prefix.push-endpoint")
+
     // ── The web garden, signed in ──────────────────────────
 
     /**
      * A link that opens [path] of the household's site in the browser signed
-     * in as the active member: `{server}/login?token=<maur_>&to=<path>`. A
-     * bare link would stop at the members-only gate. The `maur_` token comes
-     * from `POST /api/users/me/mcp-token` and is kept per member. Without a
-     * token (offline, refused) it is the bare page, which asks to sign in —
-     * never an exception: the callers launch it from a click (GardenLinks.webURL).
+     * in as the active member: `{server}/login?code=<code>&to=<path>`. A
+     * bare link would stop at the members-only gate. The code is asked for
+     * here, at the tap (`POST /login/code` with the member's `maur_` token,
+     * from `POST /api/users/me/mcp-token` and kept per member): it works once
+     * and for a minute, so the browser's history never holds a token that
+     * still opens anything (`WebLogin.swift`). A household from before the
+     * code (404) gets the old `?token=<maur_>` link. Without a code (offline,
+     * refused) it is the bare page, which asks to sign in — never an
+     * exception: the callers launch it from a click (GardenLinks.webURL).
      */
     suspend fun signedInUrl(path: String? = null, theme: String? = null): String? {
         val household = _state.value.current ?: return null
@@ -581,12 +594,30 @@ class Session(
         } catch (_: Throwable) {
             null
         } ?: return household.serverUrl.trimEnd('/') + (path ?: "")
+        val credential = webLoginCredential(household.serverUrl, token) ?: return household.serverUrl.trimEnd('/') + (path ?: "")
         val query = buildList {
-            add("token=" + encodeQueryValue(token))
+            add(credential)
             if (theme != null) add("theme=" + encodeQueryValue(theme))
             if (path != null) add("to=" + encodeQueryValue(path))
         }.joinToString("&")
         return household.serverUrl.trimEnd('/') + "/login?" + query
+    }
+
+    /**
+     * `code=<one-time code>`, or `token=<maur_>` from a household without the
+     * route (404), or null. Not through the member's client: a refused garden
+     * token is not their session, and must not sign them out.
+     */
+    private suspend fun webLoginCredential(serverUrl: String, mcpToken: String): String? = try {
+        val response = withToken(serverUrl, mcpToken).send(HttpMethod.Post, "/login/code", timeoutMillis = 15_000)
+        val code = MauriceJson.parseToJsonElement(response.bodyAsText()).jsonObject["code"]?.jsonPrimitive?.contentOrNull
+        code?.takeIf { it.isNotEmpty() }?.let { "code=" + encodeQueryValue(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ApiError) {
+        if (e.status == 404) "token=" + encodeQueryValue(mcpToken) else null
+    } catch (_: Throwable) {
+        null
     }
 
     // ── Preferences ────────────────────────────────────────
