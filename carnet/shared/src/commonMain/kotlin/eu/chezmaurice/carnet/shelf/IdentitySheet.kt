@@ -128,7 +128,7 @@ fun IdentitySheet(session: Session, onDismiss: () -> Unit) {
                 if (state.activeMember?.role != eu.chezmaurice.core.model.Role.Guest) {
                     ActionRow("person.badge.plus", L("guest.invite")) { invitingGuest = true }
                 }
-                ActionRow("person", L("settings.disconnect")) { onDismiss(); scope.launch { session.signOut() } }
+                ActionRow("person", L("settings.disconnect")) { scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { session.signOut() }; onDismiss() }
                 ActionRow("minus.circle", L("picker.disconnect"), tint = Color(0xFFC0392B)) { forgetting = true }
                 Section(L("privacy.section"))
                 // The answer about the AI providers, to read or change.

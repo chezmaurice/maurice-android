@@ -457,7 +457,7 @@ private fun Footer(session: Session, household: Household) {
             Text(household.serverUrl, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, color = theme.inkMute, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             // "Sign out": this member only; forgetting the household is in "Change household".
-            androidx.compose.material3.TextButton(onClick = { scope.launch { session.signOut() } }) {
+            androidx.compose.material3.TextButton(onClick = { scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { session.signOut() } }) {
                 Text(L("settings.disconnect"), fontSize = 14.sp, color = Color(0xFFC0392B))
             }
         }

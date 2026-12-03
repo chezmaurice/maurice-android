@@ -16,6 +16,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -36,6 +38,8 @@ class SecurityBlockBTest {
     /** What `/login/code` answers; null: the route is not there (404). */
     private var codeStatus: HttpStatusCode? = HttpStatusCode.OK
     private var offline = false
+    /** When set, the logout waits for it: a screen can go away meanwhile. */
+    private var logoutGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     private val http = HttpClient(MockEngine { request ->
         if (offline) throw RuntimeException("offline")
@@ -53,7 +57,7 @@ class SecurityBlockBTest {
                 HttpStatusCode.OK -> respond("""{"code":"one-time","expires_in":60}""", status, json)
                 else -> respond("""{"error":"no"}""", status, json)
             }
-            "/api/auth/logout" -> respond("""{"ok":true}""", HttpStatusCode.OK, json)
+            "/api/auth/logout" -> { logoutGate?.await(); respond("""{"ok":true}""", HttpStatusCode.OK, json) }
             else -> if (request.url.encodedPath.startsWith("/api/users/me/device-token")) respond("""{"ok":true}""", HttpStatusCode.OK, json)
             else respond("""{"error":"Not found"}""", HttpStatusCode.NotFound, json)
         }
@@ -137,4 +141,23 @@ class SecurityBlockBTest {
         assertEquals("Bearer session-tok", HouseholdImages.authorization(cover))
         assertEquals(null, HouseholdImages.authorization("https://covers.example.org/dune.jpg"))
     }
+
+    @Test fun aSignOutGoesThroughEvenWhenTheScreenThatAskedGoesAway() = runTest {
+        val session = signedIn()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>().also { logoutGate = it }
+        val screen = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        screen.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { session.signOut() }
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, session.state.value.activeMember, "out at once")
+        // The settings screen leaves with the member, cancelling what it launched.
+        screen.cancel()
+        gate.complete(Unit)
+        // The mock engine answers on threads of its own: wait for it, in real time.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { while (session.closures.pending.isNotEmpty()) kotlinx.coroutines.delay(20) }
+        }
+        assertTrue(log.any { it.startsWith("POST /api/auth/logout") }, log.toString())
+        assertTrue(session.closures.pending.isEmpty(), "closed, not left owed")
+    }
+
 }
