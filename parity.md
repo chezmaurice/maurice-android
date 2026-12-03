@@ -82,7 +82,6 @@ here on purpose, or because the platform does.
 | Carnet, *Talk with Maurice* | An answer with no conversation id: iOS shows Foundation's decoding sentence, Android "No conversation." |
 | Carnet, sharing the card | Android's share sheet takes one text with the card's link last; iOS hands the link as an item of its own. |
 | A household that moved, pinned key unusable | A pinned identity key that is not a key (empty, too short, not base64url): Android sees it before asking the new address anything; iOS asks for the proof, then fails to verify it. Neither follows. |
-| Carnet, a guest's entry | A guest has no garden, so the page would answer "Site not available": Android offers a guest none of what needs a garden on an entry: the page in the browser, Obsidian, publishing and taking off the site, sharing the card (3 December 2026); iOS still offers them. |
 | Domain glyphs | Android draws a domain's symbol from a fixed table (`ui/DomainGlyphs.kt`: the icons the night and the editor choose from); any other SF Symbol falls back to the closed book. |
 
 ## Ported in November 2026
