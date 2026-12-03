@@ -38,6 +38,7 @@ class SecurityBlockBTest {
     /** What `/login/code` answers; null: the route is not there (404). */
     private var codeStatus: HttpStatusCode? = HttpStatusCode.OK
     private var offline = false
+    private var logins = 0
     /** When set, the logout waits for it: a screen can go away meanwhile. */
     private var logoutGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
@@ -48,7 +49,7 @@ class SecurityBlockBTest {
         request.body.toByteArray()
         when (request.url.encodedPath) {
             "/api/health" -> respond("""{"status":"ok","setup_complete":true,"household":"Chez nous"}""", HttpStatusCode.OK, json)
-            "/api/auth/login" -> respond("""{"user_id":"u1","token":"session-tok","role":"admin"}""", HttpStatusCode.OK, json)
+            "/api/auth/login" -> { logins++; respond("""{"user_id":"u1","token":"${if (logins == 1) "session-tok" else "session-tok$logins"}","role":"admin"}""", HttpStatusCode.OK, json) }
             "/api/users/me" -> respond("""{"id":"u1","username":"camille","display_name":"Camille","avatar_color":"#000000","has_pin":true,"role":"admin"}""", HttpStatusCode.OK, json)
             "/api/users" -> respond("""[{"id":"u1","display_name":"Camille","avatar_color":"#000000","has_pin":true}]""", HttpStatusCode.OK, json)
             "/api/users/me/mcp-token" -> respond("""{"rawToken":"maur_secret","raw_token":"maur_secret"}""", HttpStatusCode.OK, json)
@@ -158,6 +159,27 @@ class SecurityBlockBTest {
         }
         assertTrue(log.any { it.startsWith("POST /api/auth/logout") }, log.toString())
         assertTrue(session.closures.pending.isEmpty(), "closed, not left owed")
+    }
+
+
+    @Test fun aNewLoginClosesTheSessionItReplaces() = runTest {
+        val session = signedIn()
+        session.adminLogin("camille", "pw")
+        assertTrue(log.contains("POST /api/auth/logout Bearer session-tok"), log.toString())
+        assertFalse(log.any { it.startsWith("POST /api/auth/logout Bearer session-tok2") }, "the new one stays")
+        assertTrue(session.closures.pending.isEmpty())
+        assertEquals("u1", session.state.value.activeMember?.id)
+    }
+
+    @Test fun aSessionTheServerNoLongerKnowsLeavesTheQueue() = runTest {
+        // Each pass answers as the server does for a session it no longer knows: 401.
+        var sent = 0
+        val closures = SessionClosures(MemoryKeyValueStore(), "k", { 0L }) { sent++; SessionClosures.outcome(401, """{"error":"Unauthorized"}""") }
+        closures.record("https://maison.test", "gone")
+        closures.flush()
+        closures.flush()
+        assertEquals(1, sent, "sent once, never again")
+        assertTrue(closures.pending.isEmpty())
     }
 
 }

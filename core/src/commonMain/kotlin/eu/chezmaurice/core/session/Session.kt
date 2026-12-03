@@ -169,14 +169,14 @@ class Session(
         val household = _state.value.current ?: return null
         val memberId = household.activeMemberId ?: return null
         val token = token(household.id, memberId) ?: return null
-        return ApiClient(household.serverUrl, token, http, { onUnauthorized(household.id, memberId) }, onConsentRefused)
+        return ApiClient(household.serverUrl, token, http, { onUnauthorized(household.id, memberId, token) }, onConsentRefused)
     }
 
     /** Any household as one of its members still signed in on this device (Carnet's outbox), or null. */
     fun apiAs(householdId: String, memberId: String): ApiClient? {
         val household = household(householdId) ?: return null
         val token = token(householdId, memberId) ?: return null
-        return ApiClient(household.serverUrl, token, http, { onUnauthorized(householdId, memberId) }, onConsentRefused)
+        return ApiClient(household.serverUrl, token, http, { onUnauthorized(householdId, memberId, token) }, onConsentRefused)
     }
 
     private fun anonymous(serverUrl: String) = ApiClient(serverUrl, null, http)
@@ -335,7 +335,7 @@ class Session(
     private suspend fun unread(household: Household, serverUrl: String): Int? {
         val memberId = household.activeMemberId ?: return null
         val token = token(household.id, memberId) ?: return null
-        val client = ApiClient(serverUrl, token, http, { onUnauthorized(household.id, memberId) }, onConsentRefused)
+        val client = ApiClient(serverUrl, token, http, { onUnauthorized(household.id, memberId, token) }, onConsentRefused)
         return withTimeoutOrNull(8_000) { runCatching { client.get<UnreadCount>("/api/users/me/unread").unread }.getOrNull() }
     }
 
@@ -404,6 +404,7 @@ class Session(
         val body = buildJsonObject { put("user_id", member.id); put("pin", pin); put("device_id", deviceId) }
         val login: LoginResponse = anonymous(household.serverUrl).post("/api/auth/login", body, authenticated = false)
         signIn(household.id, me(household.serverUrl, login.token), login.token)
+        withContext(NonCancellable) { closures.flush() }
     }
 
     /**
@@ -423,6 +424,7 @@ class Session(
         val body = buildJsonObject { put("username", username.trim()); put("password", password); put("device_id", deviceId) }
         val login: LoginResponse = anonymous(household.serverUrl).post("/api/auth/login", body, authenticated = false)
         signIn(household.id, me(household.serverUrl, login.token), login.token)
+        withContext(NonCancellable) { closures.flush() }
         refreshMembers()
     }
 
@@ -456,6 +458,12 @@ class Session(
         withToken(serverUrl, token).get("/api/users/me")
 
     private fun signIn(householdId: String, member: Member, token: String) {
+        // A new session for a member who already had one here (a PIN is asked
+        // even with a token in hand, and the other app shares its tokens):
+        // the old one is closed, not left open on the server (3 December 2026).
+        token(householdId, member.id)?.takeIf { it != token }?.let { old ->
+            household(householdId)?.let { closures.record(it.serverUrl, old) }
+        }
         putToken(householdId, member.id, token)
         _state.update { if (it.endedHouseholdId == householdId) it.copy(endedHouseholdId = null) else it }
         updateHousehold(householdId) { h ->
@@ -526,8 +534,15 @@ class Session(
         withContext(NonCancellable) { closures.flush() }
     }
 
-    /** Sessions never expire: a 401 means revoked. Drop the token, back to the picker. */
-    private fun onUnauthorized(householdId: String, memberId: String) {
+    /**
+     * Sessions never expire: a 401 means revoked. Drop the token, back to the
+     * picker — unless the token refused is no longer this member's: the other
+     * app signed them in again and closed the old session (3 December 2026),
+     * and its new token is taken instead.
+     */
+    private fun onUnauthorized(householdId: String, memberId: String, used: String) {
+        applyShared()
+        if (token(householdId, memberId) != used) return
         putToken(householdId, memberId, null)
         onMemberGone?.invoke(householdId, memberId)
         updateHousehold(householdId) { if (it.activeMemberId == memberId) it.copy(activeMemberId = null) else it }
