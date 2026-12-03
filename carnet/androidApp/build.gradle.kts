@@ -36,8 +36,8 @@ android {
         applicationId = "eu.chezmaurice.carnet"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 22
-        versionName = "0.1.21"
+        versionCode = 27
+        versionName = "0.1.22"
     }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
