@@ -111,7 +111,7 @@ After a session exists, if the active member's role is not `admin` and the flag 
 
 ### 1.5 What is stored where
 
-**Surprise: nothing is in the Keychain.** Session tokens and MCP tokens live in plain `UserDefaults` (`SessionStore.storeToken`). On Android use EncryptedSharedPreferences / DataStore + Keystore instead; the key layout below is only for reference.
+**Tokens are in the Keychain.** Session tokens and MCP tokens live in the data-protection Keychain (`TokenVault` in `SessionStore.swift`, accessible after first unlock); `UserDefaults` holds only the households and preferences. An earlier version of this spec said the tokens were in plain `UserDefaults`: that was true of the app it was first written from, not of the app as shipped. On Android use the Keystore (EncryptedSharedPreferences / DataStore); the key layout below is only for reference.
 
 | Key | Value |
 |---|---|
@@ -171,7 +171,9 @@ Timeouts used by the Swift client (`timeoutInterval` = idle time between bytes, 
 - Network-level failures (URLError, POSIX) during background loads are shown as a quiet "notice" (`chat.notice.network`), anything the server said as an error banner (`ChatService.report`).
 - Server timestamps are naive UTC strings `"YYYY-MM-DD HH:MM:SS"` (SQLite `datetime('now')`), sometimes ISO 8601 with `T…Z` and optional fractional seconds. **Always parse as UTC** (`parseServerDate`).
 
-### 1.8 Opening the web garden signed in (`/login?token=`)
+### 1.8 Opening the web garden signed in (`/login/code`, formerly `/login?token=`)
+
+**Current path: a one-time code.** The app asks the household for a code (`POST {server}/login/code`, the `maur_` token in the `Authorization: Bearer` header, answer `{code}`) and opens `{server}/login?code=<code>[&theme=…][&to=…]`. The code works once and for a minute, so no token that still opens anything is left in the browser's history (`WebLogin.swift`; Android: `Session.kt`). Only a household from before the code (a 404 on `/login/code`) is opened the old way, described below and kept for reference.
 
 Several buttons open the member's web garden in the browser. A bare link would hit the members-only gate, so the app goes through:
 

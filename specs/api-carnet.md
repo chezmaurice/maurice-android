@@ -39,7 +39,7 @@ Some views are never instantiated anywhere: they are dead code, left out of this
 
 ### 1.1 Storage (iOS)
 
-Everything lives in the **App Group UserDefaults** suite `group.eu.chezmaurice.carnet.app`. The share extension reads the same suite. **Nothing is in the Keychain**: tokens are stored in plain UserDefaults. On Android, use EncryptedSharedPreferences/DataStore, and share it with any share-target activity, which on Android is the same process anyway.
+Everything but the tokens lives in the **App Group UserDefaults** suite `group.eu.chezmaurice.carnet.app`. The share extension reads the same suite. **The tokens are in the Keychain**, in the app group's access group so the share extension reads them too (`CarnetAPI.swift`, accessible after first unlock); an earlier version of this spec said they were in plain UserDefaults, which the shipped app does not do. On Android, use EncryptedSharedPreferences/DataStore, and share it with any share-target activity, which on Android is the same process anyway.
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -156,7 +156,7 @@ Server side (verified in `server/index.ts`):
 - Several households per device.
 
 **Different (from the Carnet code; the Maurice app was not re-read for this file):**
-- Carnet keeps tokens in App Group UserDefaults, not the Keychain.
+- Carnet keeps its tokens in the Keychain under the app group's access group, so its extensions read them.
 - Carnet ignores the `household`, `household_color` and `household_icon` fields that `/api/health` returns; it names the household after the host.
 - Carnet registers push with `platform: "carnet-ios"` rather than the Maurice app's `ios`, because an APNs token is per app.
 - Carnet has no chat socket. Every server event reaches it by push.
@@ -613,7 +613,6 @@ Total Swift is ≈23 k lines, including ≈1.6 k of theme and UI kit and ≈1.3 
 - Highlight and bookmark writes are fire-and-forget (silent loss).
 - `locale` is hard-coded to `"fr"` on article saves.
 - The `webBase` default of `:4321` with no way to change it.
-- Tokens stored outside the Keychain.
 
 ---
 
