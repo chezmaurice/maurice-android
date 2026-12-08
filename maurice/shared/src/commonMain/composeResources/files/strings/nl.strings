@@ -374,6 +374,9 @@
 /* Fiche cards — the media picker and the fiche working surface */
 "fiche.pick_title" = "Welke?";
 "fiche.open_prefill" = "Open de fiche voor ‘%1$@’ (%2$@, %3$@)";
+"page_offer.why" = "Maurice opent een adres uit een document niet zonder uw toestemming.";
+"page_offer.button" = "Deze pagina openen";
+"page_offer.prefill" = "Open %@";
 "fiche.state_absent" = "nog geen kaart";
 "fiche.state_draft" = "kaart in concept";
 "fiche.state_published" = "kaart gepubliceerd";
@@ -1330,3 +1333,14 @@
 "link.open.browser" = "Openen in de browser";
 "link.open.carnet" = "Openen in Carnet";
 "link.add.carnet" = "Bewaren in Carnet";
+
+/* The app's sections (SectionShell) */
+"sections.chat" = "Gesprekken";
+"sections.carnet" = "Carnet";
+
+/* First-use tips (FirstUseTips.swift) */
+"tips.sections.title" = "Twee ruimtes, één app";
+"tips.sections.body" = "Hier uw gesprekken met Maurice. De pijp opent uw carnet: wat u leest, bewaart en noteert.";
+"tips.pipe.title" = "Het bewaren waard?";
+"tips.pipe.body" = "Maurice heeft in dit gesprek werken of personen opgemerkt die het bewaren waard zijn. Tik op de pijp om ze te zien en in uw carnet op te bergen.";
+"tips.got_it" = "Begrepen";

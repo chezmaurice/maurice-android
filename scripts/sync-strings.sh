@@ -2,7 +2,7 @@
 # Copy the iOS apps' words into the shared modules, where the Kotlin side
 # reads them as they are (same keys, same placeholders):
 # - Maurice: its Localizable.strings, file for file;
-# - Carnet: its Localizable.xcstrings, written out as one <lang>.strings per
+# - Carnet (a module of the Maurice app): its Localizable.xcstrings, written out as one <lang>.strings per
 #   language (a key a language has no translation for is left out of that
 #   language, so the English one applies, as on iOS).
 # The iOS repos sit beside the main checkout, also when this runs in a worktree.
@@ -19,7 +19,9 @@ for dir in "$src"/*.lproj; do
 done
 ls "$dst"
 
-xcstrings="${CARNET_IOS:-$(dirname "$main")/carnet}/CarnetApp/Localizable.xcstrings"
+# Carnet is a module of the Maurice app since 7 December 2026 (maurice-ios `Carnet/App`):
+# its words are read there (CARNET_IOS names that module, as for scripts/parity.sh).
+xcstrings="${CARNET_IOS:-${MAURICE_IOS:-$(dirname "$main")/maurice-ios}/Carnet}/App/Localizable.xcstrings"
 dst="$here/carnet/shared/src/commonMain/composeResources/files/strings"
 mkdir -p "$dst"
 python3 -I - "$xcstrings" "$dst" <<'PY'

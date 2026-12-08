@@ -32,5 +32,6 @@ if [[ "$which" == all || "$which" == maurice ]]; then
   delta maurice "$workspaces/maurice-ios" Maurice Shared MauriceShareExtension MauriceNotificationService
 fi
 if [[ "$which" == all || "$which" == carnet ]]; then
-  delta carnet "$workspaces/carnet" CarnetApp CarnetShareExtension Shared
+  # Carnet is a module of the Maurice app since 7 December 2026: its pointer is a maurice-ios commit.
+  delta carnet "$workspaces/maurice-ios" Carnet
 fi

@@ -374,6 +374,9 @@
 /* Fiche cards — the media picker and the fiche working surface */
 "fiche.pick_title" = "Quale?";
 "fiche.open_prefill" = "Apri la scheda per «%1$@» (%2$@, %3$@)";
+"page_offer.why" = "Maurice non apre senza il suo consenso un indirizzo trovato in un documento.";
+"page_offer.button" = "Apri questa pagina";
+"page_offer.prefill" = "Apri %@";
 "fiche.state_absent" = "nessuna carta";
 "fiche.state_draft" = "carta in bozza";
 "fiche.state_published" = "carta pubblicata";
@@ -1329,3 +1332,14 @@
 "link.open.browser" = "Apri nel browser";
 "link.open.carnet" = "Apri in Carnet";
 "link.add.carnet" = "Salva in Carnet";
+
+/* The app's sections (SectionShell) */
+"sections.chat" = "Conversazioni";
+"sections.carnet" = "Carnet";
+
+/* First-use tips (FirstUseTips.swift) */
+"tips.sections.title" = "Due spazi, una sola app";
+"tips.sections.body" = "Qui, le vostre conversazioni con Maurice. La pipa apre il vostro carnet: ciò che leggete, conservate e annotate.";
+"tips.pipe.title" = "Da conservare?";
+"tips.pipe.body" = "Maurice ha notato in questo scambio opere o persone che vale la pena conservare. Toccate la pipa per vederle e riporle nel vostro carnet.";
+"tips.got_it" = "Capito";

@@ -374,6 +374,9 @@
 /* Fiche cards — the media picker and the fiche working surface */
 "fiche.pick_title" = "Welches?";
 "fiche.open_prefill" = "Öffne die Notizkarte für „%1$@“ (%2$@, %3$@)";
+"page_offer.why" = "Maurice öffnet eine in einem Dokument gefundene Adresse nicht ohne Ihre Zustimmung.";
+"page_offer.button" = "Diese Seite öffnen";
+"page_offer.prefill" = "Öffne %@";
 "fiche.state_absent" = "noch keine Karte";
 "fiche.state_draft" = "Karte im Entwurf";
 "fiche.state_published" = "Karte veröffentlicht";
@@ -1329,3 +1332,14 @@
 "link.open.browser" = "Im Browser öffnen";
 "link.open.carnet" = "In Carnet öffnen";
 "link.add.carnet" = "In Carnet sichern";
+
+/* The app's sections (SectionShell) */
+"sections.chat" = "Gespräche";
+"sections.carnet" = "Carnet";
+
+/* First-use tips (FirstUseTips.swift) */
+"tips.sections.title" = "Zwei Bereiche, eine App";
+"tips.sections.body" = "Hier Ihre Gespräche mit Maurice. Die Pfeife öffnet Ihr Carnet: was Sie lesen, aufbewahren und notieren.";
+"tips.pipe.title" = "Aufbewahren?";
+"tips.pipe.body" = "Maurice hat in diesem Austausch Werke oder Personen bemerkt, die es wert sind, aufbewahrt zu werden. Tippen Sie auf die Pfeife, um sie zu sehen und in Ihrem Carnet abzulegen.";
+"tips.got_it" = "Verstanden";

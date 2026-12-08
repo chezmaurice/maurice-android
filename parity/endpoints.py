@@ -21,7 +21,7 @@ MAIN = os.path.dirname(subprocess.run(["git", "-C", REPO, "rev-parse", "--path-f
                                       capture_output=True, text=True).stdout.strip())
 WORKSPACES = os.path.dirname(MAIN)
 MAURICE_IOS = os.environ.get("MAURICE_IOS", f"{WORKSPACES}/maurice/app")
-CARNET_IOS = os.environ.get("CARNET_IOS", f"{WORKSPACES}/carnet")
+CARNET_IOS = os.environ.get("CARNET_IOS", f"{WORKSPACES}/maurice-ios/Carnet")
 
 APPS = {
     # Carnet's Android screens borrow Maurice's (pairing, the member picker,
@@ -31,7 +31,7 @@ APPS = {
         "android": [f"{REPO}/core/src/commonMain", f"{REPO}/maurice/shared/src", f"{REPO}/maurice/androidApp/src"],
     },
     "carnet": {
-        "ios": [f"{CARNET_IOS}/CarnetApp", f"{CARNET_IOS}/Shared"],
+        "ios": [f"{CARNET_IOS}/App", f"{CARNET_IOS}/Shared"],
         "android": [f"{REPO}/core/src/commonMain", f"{REPO}/carnet/shared/src", f"{REPO}/carnet/androidApp/src",
                     f"{REPO}/maurice/shared/src"],
     },

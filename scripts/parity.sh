@@ -9,7 +9,8 @@
 #   scripts/parity.sh --app maurice   # one app (maurice | carnet)
 #   scripts/parity.sh --only Class    # one Swift class / Kotlin test class
 #
-# Env: MAURICE_IOS (default ../maurice-ios), CARNET_IOS (default ../carnet),
+# Env: MAURICE_IOS (default ../maurice-ios), CARNET_IOS (default its Carnet/ module:
+# Carnet is part of the Maurice app since 7 December 2026, with App/ and Shared/ inside),
 # PARITY_PORT (47800), PARITY_SIM (udid; default: the simulator named
 # $PARITY_SIM_NAME, "Parity iPhone", created if missing — never one other
 # sessions use: the tests wipe its keychain and defaults), PARITY_LANG (en).
@@ -20,7 +21,7 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 main_checkout="$(cd "$(git -C "$repo" rev-parse --git-common-dir)/.." && pwd)"
 workspaces="$(dirname "$main_checkout")"
 export MAURICE_IOS="${MAURICE_IOS:-$workspaces/maurice-ios}"
-export CARNET_IOS="${CARNET_IOS:-$workspaces/carnet}"
+export CARNET_IOS="${CARNET_IOS:-$MAURICE_IOS/Carnet}"
 export PARITY_PORT="${PARITY_PORT:-47800}"
 export PARITY_ROOT="$repo/parity"
 export JAVA_HOME="${JAVA_HOME:-/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home}"
