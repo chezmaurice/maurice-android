@@ -95,6 +95,8 @@ fun MauriceApp(session: Session) {
                 val member = state.activeMember
                 // Asked once per server, of members who do not run it.
                 var disclosed by remember(household?.id, member?.id) { mutableStateOf(!session.needsConnectDisclosure()) }
+                // Signed out, or another member: back to Maurice's section, behind the member picker.
+                LaunchedEffect(member == null) { if (member == null) eu.chezmaurice.maurice.sections.AppSections.current = eu.chezmaurice.maurice.sections.Section.Chat }
                 when {
                     household == null -> PairingScreen(session)
                     member == null -> MemberPickerScreen(session, household)

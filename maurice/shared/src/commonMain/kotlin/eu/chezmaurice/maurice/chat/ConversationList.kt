@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -90,6 +91,8 @@ fun ConversationList(
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenGarden: (String) -> Unit = {},
+    /** The app's sections at the foot of the list: on a phone, where the list is the home screen. */
+    sectionBar: Boolean = false,
 ) {
     val theme = LocalMauriceTheme.current
     val listState = rememberLazyListState()
@@ -111,7 +114,8 @@ fun ConversationList(
             Spacer(Modifier.width(10.dp))
             Text(household.name, style = wordmark(18.sp), color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             // The member's domains and companions; a badge for proposals not yet seen.
-            if (domainStore != null) Box {
+            // Not when the app holds Carnet: they are in its menu (iOS, 7 December 2026).
+            if (domainStore != null && !eu.chezmaurice.maurice.sections.AppSections.holdsCarnet) Box {
                 // The badge's count is said with the button, as iOS's accessibilityValue.
                 val badge = if (domains.unseen > 0) L("proposals.badge", domains.unseen) else null
                 IconButton(onClick = nav::openList, modifier = Modifier.semantics { badge?.let { stateDescription = it } }) { Icon(DomainGlyphs.of("books.vertical"), L("domains.title"), tint = theme.inkSoft, modifier = Modifier.size(22.dp)) }
@@ -154,6 +158,7 @@ fun ConversationList(
             SearchResults(state, onOpen, Modifier.weight(1f))
             return@Column
         }
+        val foot = sectionBar && eu.chezmaurice.maurice.sections.AppSections.holdsCarnet
         // Your notes, then the ones kept with others.
         LocalGardens.current?.let { GardensSection(it, onOpenGarden) }
         Text(
@@ -166,6 +171,10 @@ fun ConversationList(
                 ConversationRow(conversation, domains.row(conversation.mauriceId), selected = conversation.id == state.activeId, onOpen = { onOpen(conversation.id) }, onDelete = { onDelete(conversation.id) })
             }
         }
+        if (foot) eu.chezmaurice.maurice.sections.SectionBar(
+            proposals = domains.unseen, dot = LocalAccent.current,
+            modifier = Modifier.navigationBarsPadding().padding(bottom = 8.dp),
+        )
     }
 }
 

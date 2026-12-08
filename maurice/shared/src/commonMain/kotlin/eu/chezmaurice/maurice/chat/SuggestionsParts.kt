@@ -133,11 +133,10 @@ private fun length(seconds: Int?): String? {
 @Composable
 internal fun HeldEntryRow(entry: ConversationEntry, serverUrl: String) {
     val theme = LocalMauriceTheme.current
-    val uri = LocalUriHandler.current
+    val open = eu.chezmaurice.maurice.sections.rememberEntryOpener()
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button) {
-            val inCarnet = runCatching { uri.openUri("carnet://entry/${entry.ref}") }.isSuccess
-            if (!inCarnet) entry.webPath?.let { runCatching { uri.openUri(it) } }
+            open(entry.ref, entry.webPath)
         }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

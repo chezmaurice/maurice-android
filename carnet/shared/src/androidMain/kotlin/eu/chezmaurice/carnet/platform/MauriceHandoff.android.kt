@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-actual fun rememberMauriceApp(): MauriceApp {
+actual fun rememberOtherMauriceApp(): MauriceApp {
     val context = LocalContext.current
     return remember(context) {
         object : MauriceApp {

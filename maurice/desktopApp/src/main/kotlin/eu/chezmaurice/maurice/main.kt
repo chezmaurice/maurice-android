@@ -34,6 +34,8 @@ fun main() {
     val store = FileKeyValueStore("Maurice")
     eu.chezmaurice.maurice.chat.FreshInstallDefaults.applyOnce(store)
     val session = Session(store, prefix = "maurice", device = desktopDevice(), shared = FilePairings())
+    // Carnet, a section of the app since 7 December 2026.
+    eu.chezmaurice.maurice.sections.AppSections.carnet = eu.chezmaurice.carnet.CarnetInMaurice
     // CI: open the real window, draw for a few seconds, leave with 0. Proves the
     // app starts on that system (AWT, Skia, fonts), which a test scene cannot.
     if (System.getenv("MAURICE_SMOKE") != null) {

@@ -270,10 +270,8 @@ fun rememberTableEntryOpener(store: ComposerStore): (key: String, title: String)
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf<Pair<String, String>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    fun show(place: eu.chezmaurice.core.model.CarnetPlace) {
-        val inCarnet = place.ref.isNotEmpty() && runCatching { uri.openUri("carnet://entry/${place.ref}") }.isSuccess
-        if (!inCarnet) place.webPath?.let { runCatching { uri.openUri(it) } }
-    }
+    val openEntry = eu.chezmaurice.maurice.sections.rememberEntryOpener()
+    fun show(place: eu.chezmaurice.core.model.CarnetPlace) = openEntry(place.ref, place.webPath)
     asking?.let { (key, title) ->
         AlertDialog(
             onDismissRequest = { asking = null },

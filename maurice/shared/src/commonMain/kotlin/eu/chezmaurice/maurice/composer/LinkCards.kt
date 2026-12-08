@@ -73,11 +73,8 @@ fun LinkCardView(card: LinkCard, serverUrl: String, coverHeight: Dp = 170.dp, mo
 /** Where an entry is in the member's Carnet: the Carnet app where it is installed, else its page in their garden. */
 @Composable
 internal fun rememberCarnetPlaceOpener(): (CarnetPlace) -> Unit {
-    val uri = LocalUriHandler.current
-    return { place ->
-        val inCarnet = place.ref.isNotEmpty() && runCatching { uri.openUri("carnet://entry/${place.ref}") }.isSuccess
-        if (!inCarnet) place.webPath?.let { runCatching { uri.openUri(it) } }
-    }
+    val open = eu.chezmaurice.maurice.sections.rememberEntryOpener()
+    return { place -> open(place.ref, place.webPath) }
 }
 
 /**

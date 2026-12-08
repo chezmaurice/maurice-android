@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
  * Carnet's instead of the server's body.
  */
 @Composable
-fun CarnetConsent(session: Session, consent: AiConsentStore) {
+fun CarnetConsent(session: Session, consent: AiConsentStore, ask: Boolean = true) {
     val scope = rememberCoroutineScope()
     val strings = LocalStrings.current
     val refusals = androidx.compose.runtime.remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST) }
@@ -47,7 +47,8 @@ fun CarnetConsent(session: Session, consent: AiConsentStore) {
         onDispose { lifecycle.removeObserver(observer) }
     }
     val state by consent.state.collectAsState()
-    if (state.needsAnswer) CarnetConsentScreen(consent)
+    // In the Maurice app the question is the app's own screen: not asked twice.
+    if (ask && state.needsAnswer) CarnetConsentScreen(consent)
 }
 
 /** The Maurice app's screen in Carnet's words; [onClose] when the member opened it from their sheet. */

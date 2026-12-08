@@ -24,6 +24,13 @@ the Mac is only a development convenience.
 - `maurice/{shared,androidApp,desktopApp}`, `carnet/{shared,androidApp,desktopApp}`
   — screens live in `shared` (common code); `androidApp` and `desktopApp` are
   thin launchers.
+- **Carnet is a section of the Maurice app since 8 December 2026** (iOS:
+  7 December), behind the row of icons at the foot of each section's home
+  screen. `carnet/shared` depends on `maurice/shared`, not the reverse: the
+  Maurice launchers hand Carnet in (`AppSections.carnet = CarnetInMaurice`),
+  and what the two say to each other goes through `maurice/shared/…/sections`
+  (`CarnetHost`, `SectionActions`). The Carnet launchers still build the app
+  on its own (`CarnetApp`); whether they are still released is Candide's call.
 - `specs/` — the server contract as the iOS apps use it. When the Swift code
   and a spec disagree, the Swift code wins; fix the spec.
 

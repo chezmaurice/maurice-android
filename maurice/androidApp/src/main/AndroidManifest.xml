@@ -62,7 +62,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="maurice" android:host="signup" />
             </intent-filter>
-            <!-- "Share to Maurice": a page, some text, photos. -->
+            <!-- "Share to Maurice": a page (kept in the carnet, or talked over), some text, photos. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -74,7 +74,26 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <!-- An EPUB or a PDF shared from a files app or a browser: to the household's
+                 library, through the Carnet section (Carnet was an app of its own until
+                 7 December 2026). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
         </activity>
+        <!-- An entry's card (an image), lent to the app it is shared with. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/card_paths" />
+        </provider>
         <!-- UnifiedPush: the distributor (ntfy) talks to the app through this service. -->
         <service
             android:name=".MauricePushService"

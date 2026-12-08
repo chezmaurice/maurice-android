@@ -29,6 +29,12 @@ import eu.chezmaurice.core.model.Member
 import eu.chezmaurice.core.session.Session
 import eu.chezmaurice.ui.LocalMauriceTheme
 import eu.chezmaurice.maurice.platform.PushRegistrationEffect
+import eu.chezmaurice.maurice.sections.AppSections
+import eu.chezmaurice.maurice.sections.LocalSectionShown
+import eu.chezmaurice.maurice.sections.Section
+import eu.chezmaurice.maurice.sections.SectionActions
+import eu.chezmaurice.maurice.sections.SectionBar
+import eu.chezmaurice.maurice.sections.SectionPane
 import androidx.compose.runtime.CompositionLocalProvider
 import eu.chezmaurice.core.domains.DomainStore
 import eu.chezmaurice.core.domains.DomainsApi
@@ -161,12 +167,14 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         OpenRequest.take()
         controller.open(target.conversationId)
         showingChat = true
+        // A conversation opened from outside (a notification, a link, an entry of Carnet) is this section's.
+        AppSections.current = Section.Chat
     }
 
     // Something shared from another app: a fresh conversation, its composer takes the draft.
     val shared by ShareInbox.pending.collectAsState()
     LaunchedEffect(shared) {
-        if (shared != null) { controller.startNew(); showingChat = true }
+        if (shared != null) { controller.startNew(); showingChat = true; AppSections.current = Section.Chat }
     }
 
     // The sockets live while the app is in front; in the background the
@@ -214,6 +222,7 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         LocalAccent provides hexColor(member.avatarColor),
         LocalAiConsent provides consent,
         eu.chezmaurice.maurice.composer.LocalMemberId provides member.id,
+        eu.chezmaurice.maurice.sections.LocalTipStore provides session.store,
         LocalBudget provides budget,
         LocalStore provides store,
         LocalOpenBudget provides openBudget,
@@ -222,16 +231,40 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         LocalGardens provides gardens,
         eu.chezmaurice.maurice.settings.LocalInterventions provides interventions,
     ) {
+        // The app's sections: both stay alive, one is shown. Carnet is built on the first visit.
+        val carnet = AppSections.carnet
+        val showsCarnet = carnet != null && AppSections.current == Section.Carnet
+        var carnetBuilt by remember(household.id, member.id) { mutableStateOf(showsCarnet) }
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        LaunchedEffect(showsCarnet) {
+            if (showsCarnet) carnetBuilt = true
+            // A field focused in one section does not keep the keyboard up over the other.
+            focus.clearFocus(force = true)
+        }
         Box(Modifier.fillMaxSize()) {
-            HomeLayout(
-                state = state,
-                household = household,
-                member = member,
-                controller = controller,
-                showingChat = showingChat,
-                onShowChat = { showingChat = it },
-                onOpenSettings = { settingsPane = null; showSettings = true },
-            )
+            SectionPane(shown = !showsCarnet) {
+                HomeLayout(
+                    state = state,
+                    household = household,
+                    member = member,
+                    controller = controller,
+                    showingChat = showingChat,
+                    onShowChat = { showingChat = it },
+                    onOpenSettings = { settingsPane = null; showSettings = true },
+                )
+            }
+            if (carnet != null && carnetBuilt) SectionPane(shown = showsCarnet) {
+                // Back from Carnet's list leads to the conversations, then out of the app.
+                BackHandlerCompat { AppSections.current = Section.Chat }
+                val actions = SectionActions(
+                    proposals = domainsState.unseen,
+                    openDomains = nav::openList,
+                    openSettings = { settingsPane = null; showSettings = true },
+                    openConversation = { id -> OpenRequest.put(OpenTarget(null, id)) },
+                    talkOver = { url, title -> ShareInbox.put(SharedDraft(url = url, title = title)) },
+                )
+                carnet.Section(session, household, member, actions) { SectionBar(proposals = domainsState.unseen, dot = hexColor(member.avatarColor)) }
+            }
             // Crossing 20, 10 or 5 % of the household's budget: a toast, over everything.
             val alert = budgetState.alert
             if (alert != null && !consentState.showsQuestion) {
@@ -260,9 +293,12 @@ fun HomeLayout(
     // The domain sheets, over whichever pane is showing.
     val domains = LocalDomains.current
     val nav = LocalDomainsNav.current
-    if (domains != null) {
-        if (nav.showList) DomainsSheet(domains, controller, member, onOpened = { onShowChat(true) }) { nav.showList = false }
-        nav.briefFor?.let { d -> BriefSheet(d, domains, controller, onOpened = { onShowChat(true) }) { nav.briefFor = null } }
+    // Opened from Carnet's menu too, while this section is the one behind: they are
+    // over everything, and a conversation begun from one brings this section forward.
+    if (domains != null) CompositionLocalProvider(LocalSectionShown provides true) {
+        val opened = { AppSections.current = Section.Chat; onShowChat(true) }
+        if (nav.showList) DomainsSheet(domains, controller, member, onOpened = opened) { nav.showList = false }
+        nav.briefFor?.let { d -> BriefSheet(d, domains, controller, onOpened = opened) { nav.briefFor = null } }
         nav.editing?.let { d -> DomainEditor(d, domains, controller, LocalComposerFactory.current, onClose = { nav.editing = null }, onBack = nav::backToList) }
     }
     // A garden's page takes the chat's place while it is open.
@@ -283,6 +319,7 @@ fun HomeLayout(
                 onOpenSettings = onOpenSettings,
                 onSearch = controller::search,
                 modifier = modifier,
+                sectionBar = !wide,
             )
         }
         val chat = @Composable { modifier: Modifier ->

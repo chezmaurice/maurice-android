@@ -68,6 +68,8 @@ import eu.chezmaurice.maurice.consent.LocalAppLanguage
 import eu.chezmaurice.maurice.platform.rememberFilePicker
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalMauriceTheme
+import eu.chezmaurice.maurice.sections.tipGlow
+import eu.chezmaurice.carnet.platform.Offline
 import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -128,8 +130,11 @@ fun AddEntryButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddEntrySheet(api: ApiClient, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+fun AddEntrySheet(api: ApiClient, tipKey: String? = null, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     val theme = LocalMauriceTheme.current
+    // The first time the sheet is opened: the other ways in. Once per member on this device ([tipKey]).
+    var showTip by remember { mutableStateOf(tipKey != null && !Offline.exists(tipKey)) }
+    LaunchedEffect(Unit) { if (showTip && tipKey != null) Offline.write(tipKey, "1") }
     val add = remember(api) { AddEntry(api) }
     val scope = rememberCoroutineScope()
     val language = LocalAppLanguage.current
@@ -181,6 +186,7 @@ fun AddEntrySheet(api: ApiClient, onOpen: (String) -> Unit, onDismiss: () -> Uni
                 TextButton(onClick = onDismiss) { Text(L("common.close"), color = theme.ink) }
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (showTip) AddTip { showTip = false }
                 // The bubble: the question, and the member's words.
                 Column(
                     Modifier.fillMaxWidth().minePaper(theme, 14.dp).border(0.5.dp, theme.ruleHard, RoundedCornerShape(14.dp)).padding(12.dp),
@@ -256,6 +262,25 @@ fun AddEntrySheet(api: ApiClient, onOpen: (String) -> Unit, onDismiss: () -> Uni
                     Text(L("add.none"), fontSize = 13.5.sp, color = theme.inkSoft)
                 }
             }
+        }
+    }
+}
+
+/** Said once: a page is saved faster from where it is read — the share sheet, the browser extensions. */
+@Composable
+private fun AddTip(onClose: () -> Unit) {
+    val theme = LocalMauriceTheme.current
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).tipGlow(theme.isDark).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(L("tips.add.title"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
+        Text(L("tips.add.body.android"), fontSize = 13.5.sp, lineHeight = 18.sp, color = theme.inkSoft)
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                L("tips.add.link"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = theme.ink, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                modifier = Modifier.clickable { runCatching { uri.openUri("https://www.chezmaurice.eu/clipper.html") } },
+            )
+            Spacer(Modifier.weight(1f))
+            Text(L("tips.got_it"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = theme.ink, modifier = Modifier.clickable(onClick = onClose))
         }
     }
 }

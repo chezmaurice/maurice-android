@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.navigationBarsPadding
 import eu.chezmaurice.maurice.consent.AiDeclinedBanner
 import eu.chezmaurice.maurice.consent.LocalAiConsent
@@ -205,14 +206,19 @@ fun ChatScreen(
             }
             // What Carnet could keep from the exchange: never in a room, never for a guest.
             state.active?.takeIf { state.participants.size <= 1 && member.role != eu.chezmaurice.core.model.Role.Guest }?.let { conversation ->
-                SuggestionsMark(conversation) { showSuggestions = true }
+                SuggestionsMark(conversation, drawerOpen = showSuggestions) { showSuggestions = true }
             }
             if (state.active != null) {
                 IconButton(onClick = { showDetails = true }) { Icon(Icons.Default.MoreVert, L("chat.details"), tint = theme.inkSoft) }
             }
         }
         if (showDetails) DetailsSheet(state, member, household.serverUrl, controller) { showDetails = false }
-        state.activeId?.takeIf { showSuggestions }?.let { id -> SuggestionsDrawer(id, controller, household.serverUrl) { showSuggestions = false } }
+        state.activeId?.takeIf { showSuggestions }?.let { id ->
+            // An entry opened in the Carnet section from the drawer: the drawer leaves with it.
+            CompositionLocalProvider(eu.chezmaurice.maurice.sections.LocalEntryOpened provides { showSuggestions = false }) {
+                SuggestionsDrawer(id, controller, household.serverUrl) { showSuggestions = false }
+            }
+        }
         reporting?.let { id -> ReportDialog(id, controller) { reporting = null } }
         reportingReply?.let { id -> AiReplyReportDialog(id, controller) { reportingReply = null } }
         HorizontalDivider(color = theme.rule)
@@ -362,6 +368,13 @@ fun ChatScreen(
             onSent = { trayOpen = false },
             tray = {
                 if (trayOpen && composer != null) ContextTray(composer, onDone = { trayOpen = false }, onAddMore = { addingContext = true }, modifier = Modifier.padding(bottom = 8.dp), maxHeight = 300.dp)
+            },
+            // The app's sections, on the home screen only: a conversation not begun.
+            footer = {
+                if (state.messages.isEmpty() && state.lines.isEmpty() && !hasLive) {
+                    val unseen = LocalDomains.current?.state?.collectAsState()?.value?.unseen ?: 0
+                    eu.chezmaurice.maurice.sections.SectionBar(proposals = unseen, dot = hexColor(member.avatarColor))
+                }
             },
         )
         if (composer != null) {
@@ -822,6 +835,8 @@ private fun Composer(
     onSent: () -> Unit = {},
     /** The context tray, shown above the field when open. */
     tray: @Composable () -> Unit = {},
+    /** Under the field, as long as it is empty. */
+    footer: @Composable () -> Unit = {},
 ) {
     val theme = LocalMauriceTheme.current
     val scope = rememberCoroutineScope()
@@ -1122,6 +1137,8 @@ private fun Composer(
                 }
             }
         }
+        // Under the bubble, while nothing is being written (the app's sections, on the home screen).
+        if (text.isEmpty() && photos.isEmpty() && snippets.isEmpty() && !trayOpen && !recording) footer()
     }
 }
 

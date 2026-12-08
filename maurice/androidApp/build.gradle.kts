@@ -7,6 +7,8 @@ plugins {
 
 dependencies {
     implementation(projects.maurice.shared)
+    // Carnet, a section of the app since 7 December 2026.
+    implementation(projects.carnet.shared)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.unifiedpush.connector)
