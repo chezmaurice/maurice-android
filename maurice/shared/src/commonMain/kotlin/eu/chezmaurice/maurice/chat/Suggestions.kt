@@ -103,7 +103,7 @@ internal fun kindSymbol(kind: String) = when (kind) {
  * guest (their garden is in another household).
  */
 @Composable
-fun SuggestionsMark(conversation: Conversation, onOpen: () -> Unit) {
+fun SuggestionsMark(conversation: Conversation, drawerOpen: Boolean = false, onOpen: () -> Unit) {
     val theme = LocalMauriceTheme.current
     val pending = conversation.suggestions ?: 0
     val kept = conversation.suggestionsKept ?: 0
@@ -129,12 +129,14 @@ fun SuggestionsMark(conversation: Conversation, onOpen: () -> Unit) {
             Spacer(Modifier.width(3.dp))
             Text("$pending", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tint)
         }
+        // The first time something waits here: what the pipe is.
+        eu.chezmaurice.maurice.sections.FirstUseTipBubble(eu.chezmaurice.maurice.sections.FirstUseTip.Pipe, isActive = pending > 0 && !drawerOpen, above = false)
     }
 }
 
 /** Carnet's pipe, cut from its icon: the two apps go together, and this is where one hands over to the other. */
 @Composable
-private fun CarnetPipe(size: Dp, tint: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+fun CarnetPipe(size: Dp, tint: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
     val image by produceState<ImageBitmap?>(null) {
         value = runCatching { Res.readBytes("files/emblems/carnet.png").decodeToImageBitmap() }.getOrNull()
     }
@@ -410,12 +412,11 @@ fun SuggestionRow(
 @Composable
 private fun KeptRow(row: EntrySuggestion, serverUrl: String) {
     val theme = LocalMauriceTheme.current
-    val uri = LocalUriHandler.current
+    val open = eu.chezmaurice.maurice.sections.rememberEntryOpener()
     val canOpen = row.webPath != null || (row.entry != null && row.kind != "people")
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = canOpen, role = androidx.compose.ui.semantics.Role.Button) {
-            val inCarnet = row.kind != "people" && row.entry != null && runCatching { uri.openUri("carnet://entry/${row.entry}") }.isSuccess
-            if (!inCarnet) row.webPath?.let { runCatching { uri.openUri(it) } }
+            open(row.entry.takeIf { row.kind != "people" }, row.webPath)
         }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

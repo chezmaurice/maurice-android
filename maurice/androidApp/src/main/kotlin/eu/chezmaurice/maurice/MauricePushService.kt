@@ -8,6 +8,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import eu.chezmaurice.core.push.PushNotice
+import eu.chezmaurice.core.push.PushTap
+import eu.chezmaurice.maurice.sections.AppSections
 import eu.chezmaurice.maurice.platform.PushPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +38,9 @@ class MauricePushService : PushService() {
     override fun onMessage(message: PushMessage, instance: String) {
         if (!message.decrypted) { Log.w(TAG, "message not decrypted: dropped"); return }
         val notice = PushNotice.parse(message.content.decodeToString()) ?: return
-        notify(notice.title ?: "Maurice", notice.body, notice.conversationId, notice.householdTag)
+        notify(notice)
+        // An entry shared with the member while the app is open: its list reads itself again.
+        if (notice.tap is PushTap.Entry) AppSections.entriesChanged()
     }
 
     override fun onUnregistered(instance: String) {
@@ -49,30 +53,47 @@ class MauricePushService : PushService() {
         Log.w(TAG, "registration failed: $reason")
     }
 
-    private fun notify(title: String, body: String, conversationId: String?, householdTag: String?) {
+    /**
+     * A tap opens the conversation, or — Carnet being a section of the app
+     * since 7 December 2026 — the entry another member shared.
+     */
+    private fun notify(notice: PushNotice) {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notifications_channel), NotificationManager.IMPORTANCE_HIGH))
+        val title = notice.title ?: "Maurice"
+        val tap = notice.tap
         val open = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_CONVERSATION, conversationId)
-            putExtra(EXTRA_HOUSEHOLD, householdTag)
+            when (tap) {
+                is PushTap.Conversation -> putExtra(EXTRA_CONVERSATION, tap.id)
+                is PushTap.Entry -> putExtra(EXTRA_ENTRY, tap.ref)
+                null -> {}
+            }
+            putExtra(EXTRA_HOUSEHOLD, notice.householdTag)
         }
-        val tap = PendingIntent.getActivity(this, (conversationId ?: "").hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // One notification per conversation or entry: a second push about it replaces the first.
+        val key = when (tap) {
+            is PushTap.Conversation -> tap.id
+            is PushTap.Entry -> "e:" + tap.ref
+            null -> title
+        }.hashCode()
+        val pending = PendingIntent.getActivity(this, if (tap is PushTap.Conversation) tap.id.hashCode() else key, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentText(notice.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notice.body))
             .setAutoCancel(true)
-            .setContentIntent(tap)
+            .setContentIntent(pending)
             .build()
-        runCatching { NotificationManagerCompat.from(this).notify((conversationId ?: title).hashCode(), notification) }
+        runCatching { NotificationManagerCompat.from(this).notify(key, notification) }
     }
 
     companion object {
         private const val TAG = "maurice.push"
         private const val CHANNEL = "messages"
         const val EXTRA_CONVERSATION = "eu.chezmaurice.maurice.conversation"
+        const val EXTRA_ENTRY = "eu.chezmaurice.maurice.entry"
         const val EXTRA_HOUSEHOLD = "eu.chezmaurice.maurice.household"
     }
 }

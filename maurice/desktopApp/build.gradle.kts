@@ -10,6 +10,8 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     implementation(projects.maurice.shared)
+    // Carnet, a section of the app since 7 December 2026.
+    implementation(projects.carnet.shared)
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutines.swing)
 }

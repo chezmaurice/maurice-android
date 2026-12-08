@@ -163,6 +163,20 @@ fun ShareHost(nav: Navigator, session: Session) {
                 }
             }
         }
+        // The other thing the sheet does, in the Maurice app: instead of keeping the
+        // page, talk about it — a new conversation opens with it above the field.
+        val host = eu.chezmaurice.carnet.LocalCarnetHost.current
+        if (host != null && !saving) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(theme.bg).border(0.5.dp, theme.ruleHard, RoundedCornerShape(14.dp))
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) { CarnetShare.take(); note = null; host.talkOver(page.url, page.title) }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(eu.chezmaurice.ui.DomainGlyphs.of("bubble.left.and.bubble.right"), null, tint = theme.ink, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(L("reader.talk_over"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = theme.ink, modifier = Modifier.weight(1f))
+            Text("↗", fontSize = 13.sp, color = theme.inkMute)
+        }
         Row {
             Spacer(Modifier.weight(1f))
             GridButton(L("common.cancel"), small = true, enabled = !saving) { CarnetShare.take(); note = null }

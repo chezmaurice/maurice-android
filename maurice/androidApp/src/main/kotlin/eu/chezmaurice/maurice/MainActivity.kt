@@ -14,6 +14,10 @@ import eu.chezmaurice.core.session.Session
 import eu.chezmaurice.maurice.chat.OpenRequest
 import eu.chezmaurice.maurice.chat.OpenTarget
 import eu.chezmaurice.core.store.AndroidKeyValueStore
+import eu.chezmaurice.carnet.CarnetInMaurice
+import eu.chezmaurice.carnet.platform.Offline
+import eu.chezmaurice.core.push.householdToSwitchTo
+import eu.chezmaurice.maurice.sections.AppSections
 
 /** Holds the session for the life of the process, across activity restarts. */
 class MauriceApplication : Application() {
@@ -22,11 +26,15 @@ class MauriceApplication : Application() {
     val session: Session by lazy {
         val store = AndroidKeyValueStore(this, "maurice")
         eu.chezmaurice.maurice.chat.FreshInstallDefaults.applyOnce(store)
-        Session(store, prefix = "maurice", device = deviceInfo(), shared = pairings)
+        // Carnet is a section of the app: a push about an entry comes here too.
+        Session(store, prefix = "maurice", device = deviceInfo(), shared = pairings).also { it.showsEntries = true }
     }
 
     override fun onCreate() {
         super.onCreate()
+        // Carnet, a section of the app since 7 December 2026: what it keeps for offline, and its screens.
+        Offline.root = filesDir
+        AppSections.carnet = CarnetInMaurice
         // Carnet changed something: taken at once.
         pairings.observe { session.applyShared() }
     }
@@ -70,6 +78,7 @@ class MainActivity : ComponentActivity() {
     /** A share from another app, or a notification's tap. */
     private fun takeIntent(intent: Intent?) {
         takeShare(this, intent)
+        takeEntryNotification(intent)
         // An invitation: https://<foyer>/join?code=… (App Link) or maurice://join?server=…&code=….
         intent?.data?.let { if (eu.chezmaurice.maurice.onboarding.InvitationLinks.open(it.toString(), eu.chezmaurice.maurice.onboarding.AppBrand.Maurice)) intent.data = null }
         // An access code, for a Maurice still to be made: maurice://signup?code=… (the tower's "Open" button).
@@ -83,5 +92,19 @@ class MainActivity : ComponentActivity() {
             OpenRequest.put(OpenTarget(intent.getStringExtra(MauricePushService.EXTRA_HOUSEHOLD), id))
             intent.removeExtra(MauricePushService.EXTRA_CONVERSATION)
         }
+    }
+
+    /**
+     * A notification about an entry (one shared with the member), tapped: to
+     * the household it came from first, as iOS does, then the Carnet section,
+     * which opens it — or leaves the member on its list if it is gone.
+     */
+    private fun takeEntryNotification(intent: Intent?) {
+        val entry = intent?.getStringExtra(MauricePushService.EXTRA_ENTRY) ?: return
+        val session = (application as MauriceApplication).session
+        val state = session.state.value
+        householdToSwitchTo(intent.getStringExtra(MauricePushService.EXTRA_HOUSEHOLD), state.households.map { it.id }, state.currentId)?.let { session.selectHousehold(it) }
+        AppSections.openSharedEntry(entry)
+        intent.removeExtra(MauricePushService.EXTRA_ENTRY)
     }
 }

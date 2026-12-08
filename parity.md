@@ -6,8 +6,24 @@ over here. `scripts/ios-delta.sh` lists what has landed on iOS since.
 
 | iOS app | repo | ported up to |
 |---|---|---|
-| Maurice | `maurice-ios` | `c4b7b9c` |
-| Carnet | `carnet` | `7dc8038` |
+| Maurice | `maurice-ios` | `453b8aa` |
+| Carnet | `maurice-ios` (`Carnet/`) | `3a9af63` |
+
+Since 7 December 2026 Carnet is a section of the Maurice app on iOS (`4f288bf`: its code copied
+from the Carnet repository at `d377c07` into `maurice-ios/Carnet`, built as CarnetKit), and here
+too: its pointer is a `maurice-ios` commit, `scripts/ios-delta.sh` lists what touches `Carnet/`,
+`scripts/sync-strings.sh` and the parity suite read its words and its sources there.
+
+**Carried over out of order:** `991ed0f` (security, 3 December) and the merge itself —
+`4f288bf`, `e60b887`, `eb88108`, `3a9af63` (8 December), see *Ported in December 2026*.
+Maurice's pointer stops before `73f6409`: two commits before the merge are not ported yet.
+
+**Waiting:** `73f6409` (Maurice: the *Open this page* button under a reply, for an address
+Maurice may not open) and `3ebfc14` (dictation: the wait for text after a stop is bounded); and,
+from the Carnet repository before it was copied, `a687f2e` (the list read again on return and on
+a share; the whole app in the member's language) and `9ca5475` (the people a member kept are
+entries of the list). The parity goldens were regenerated on `3a9af63` and Android passes them:
+what waits is on screens the suite does not reach.
 
 Since 28 November 2026 the Apple app lives in `maurice-ios`, which starts from one snapshot
 (`53deece`); Carnet's public repository starts from one too (`f7bafbb`, 22 November). On
@@ -83,6 +99,15 @@ here on purpose, or because the platform does.
 | Carnet, sharing the card | Android's share sheet takes one text with the card's link last; iOS hands the link as an item of its own. |
 | A household that moved, pinned key unusable | A pinned identity key that is not a key (empty, too short, not base64url): Android sees it before asking the new address anything; iOS asks for the proof, then fails to verify it. Neither follows. |
 | Domain glyphs | Android draws a domain's symbol from a fixed table (`ui/DomainGlyphs.kt`: the icons the night and the editor choose from); any other SF Symbol falls back to the closed book. |
+
+## Ported in December 2026
+
+| iOS commit | what |
+|---|---|
+| `4f288bf` (Maurice) | Carnet becomes a section of the app. `AppSections`, `SectionPane` and `SectionBar` (`maurice/shared/…/sections`): both sections stay in the composition, the one behind is not drawn, takes no touch and no back gesture; the row of icons under the composer of a conversation not begun and at the foot of Carnet's list — and, on a phone, at the foot of the list of conversations, which is Android's home screen (iOS's is the empty conversation). The Carnet module sits above Maurice's here, so the launchers hand it in (`AppSections.carnet = CarnetInMaurice`); it uses the app's own session, with no pairing, sign-in or push registration of its own (iOS keeps a second session over the shared pairings). `carnet://entry/…` from a conversation and `maurice://conversations/…` from an entry are a change of section. Back from Carnet's list leads to the conversations. The desktop app holds the section too (iOS: not the Mac). |
+| `e60b887` (Maurice) | Carnet's list: no big title, the head stays put (what is shown, the book being read with Resume, search), the kinds as a band the width of the composer, the row of sections under it; its dropdown becomes a side menu, with Domains (the app's list, the count of proposals not seen) and, at its foot, the app's Settings. The domains button leaves the list of conversations; a dot on the section's icon says a proposal waits. Push: the app registers with `entries: true`, a tap on an entry's notification opens it in the Carnet section (in its household), and the list reads itself again when one arrives with the app open. Not carried over: the redrawn foot of Maurice's side menu (member's picture, search always in view, round new-conversation button) — Android's list of conversations already shows the three. |
+| `eb88108` (Maurice) | Sharing to the app: a page (an address) or a book (EPUB, PDF) opens Carnet's sheet — kept with a note — with one more line, *Talk it over with Maurice*, which opens a new conversation with the page. Text with no address and photos still go to the composer. Android has no share extension: the activity that receives the share is the app. |
+| `3a9af63` (Maurice) | A word the first time, once per member on a device: on the pipe of the row of sections, on the pipe in a conversation's header when something waits, and at the head of Carnet's + sheet (its body is Android's own, `tips.add.body.android`: iOS's names Safari). |
 
 ## Ported in November 2026
 

@@ -210,3 +210,6 @@
 "carnet.item.someone" = "someone";
 "carnet.item.open_conversation" = "Open the conversation this note came from";
 "carnet.conversation.open_in_maurice" = "Open in Maurice";
+
+/* The + sheet's first-use tip: iOS's names Safari. */
+"tips.add.body.android" = "On this device: Share → Maurice, from your browser or any app. On a computer: the “Save to Carnet” extension exists for Chrome, Firefox, Safari and their kin.";

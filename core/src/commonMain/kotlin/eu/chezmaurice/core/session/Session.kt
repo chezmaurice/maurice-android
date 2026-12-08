@@ -561,6 +561,13 @@ class Session(
      * endpoint URL and the keys the server encrypts to. `household_tag` lets
      * a notification's tap find its household.
      */
+    /**
+     * This app shows the member's entries (Carnet is a section of it): a push
+     * about an entry — one shared with them — comes here too (`entries: true`,
+     * which a server from before 7 December 2026 ignores).
+     */
+    var showsEntries = false
+
     suspend fun registerPush(endpoint: String, p256dh: String, auth: String, platform: String = "android") {
         // Kept to take it off a household's list when its member signs out (SessionClosures).
         store.putSecret("$prefix.push-endpoint", endpoint)
@@ -571,6 +578,7 @@ class Session(
                 withToken(household.serverUrl, token).send(HttpMethod.Post, "/api/users/me/device-token", buildJsonObject {
                     put("token", endpoint); put("platform", platform); put("household_tag", household.id)
                     put("keys", buildJsonObject { put("p256dh", p256dh); put("auth", auth) })
+                    if (showsEntries) put("entries", true)
                 })
             }
         }

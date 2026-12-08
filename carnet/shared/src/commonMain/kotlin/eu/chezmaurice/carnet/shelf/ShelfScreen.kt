@@ -61,6 +61,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.chezmaurice.carnet.CarnetRouter
+import eu.chezmaurice.carnet.LocalCarnetHost
+import eu.chezmaurice.carnet.LocalSectionBar
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.Menu
 import eu.chezmaurice.carnet.Navigator
 import eu.chezmaurice.carnet.Route
 import eu.chezmaurice.carnet.entry.deleteWarning
@@ -180,6 +189,10 @@ fun ShelfScreen(session: Session, nav: Navigator) {
         if (nav.stack.isNotEmpty()) { away = true; return@LaunchedEffect }
         if (away || version != nav.shelfVersion) { away = false; version = nav.shelfVersion; fetch() }
     }
+    // A push about an entry while the app is open: what was shared is there at once.
+    val stale by CarnetRouter.stale.collectAsState()
+    var staleSeen by remember { mutableStateOf(stale) }
+    LaunchedEffect(stale) { if (stale != staleSeen) { staleSeen = stale; fetch() } }
     // An entry another app asked for: in the list, or fetched (it may be minutes old).
     val wanted by CarnetRouter.entry.collectAsState()
     LaunchedEffect(wanted) {
@@ -237,17 +250,16 @@ fun ShelfScreen(session: Session, nav: Navigator) {
         }
     }
 
+    val host = LocalCarnetHost.current
+    val bar = LocalSectionBar.current
+    val bookId = reading?.source?.bookId
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        // The chrome: the member (and the menu), search, sort.
+        // The chrome: the menu, search, sort.
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
-                Box(Modifier.size(42.dp).clip(CircleShape).clickable { menu = true }.accessibilityLabel(L("carnet.menu")), contentAlignment = Alignment.Center) {
-                    if (member != null && household != null) MemberBadge(member.displayName, member.avatarColor, absoluteUrl(household.serverUrl, member.avatarUrl), 30.dp)
-                }
-                ShelfMenu(menu, onDismiss = { menu = false }, member = member, householdName = household?.name.orEmpty(), serverUrl = household?.serverUrl.orEmpty(),
-                    count = if (entries.isEmpty() || archived) null else entries.size, archived = archived,
-                    onIdentity = { identity = true }, onEntries = { archived = false }, onArchived = { archived = !archived },
-                    onNotes = { nav.push(Route.Notes) }, onMaurice = { nav.push(Route.Maurice) })
+                GridIconButton(Icons.Default.Menu, L("carnet.menu")) { menu = true }
+                // Domain proposals not seen yet: they are in the menu.
+                if ((host?.proposals ?: 0) > 0) Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 5.dp).size(8.dp).clip(CircleShape).background(theme.ink))
             }
             Spacer(Modifier.weight(1f))
             GridIconButton(Icons.Default.Search, L("carnet.search"), on = searching) { searching = !searching; if (!searching) query = "" }
@@ -263,22 +275,31 @@ fun ShelfScreen(session: Session, nav: Navigator) {
                 }
             }
         }
+        // The head stays put — what is shown, the book being read, the search
+        // field — and the list goes under it (iOS, 7 December 2026: no big title).
+        Column(Modifier.fillMaxWidth().padding(horizontal = PAGE).padding(top = 4.dp, bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val kinds = if (ticked.isEmpty()) L("carnet.shelf.everything") else ShelfKind.entries.filter { it in ticked }.map { kindLabel(it) }.joinToString(", ")
+                val scopeLabel = if (archived) (if (ticked.isEmpty()) L("carnet.shelf.archived") else L("carnet.shelf.archived_kinds", kinds)) else kinds
+                GridLabel(if (loading) scopeLabel else "${if (offline) L("carnet.offline") + " · " else ""}$scopeLabel · ${visible.size}", modifier = Modifier.weight(1f))
+                if (archived) GridLabel(L("carnet.shelf.back_to_list"), color = theme.ink, underline = true, modifier = Modifier.clickable { archived = false })
+                else if (ticked.isNotEmpty()) GridLabel(L("give.show_all"), color = theme.ink, underline = true, modifier = Modifier.clickable { ticked = emptySet(); ShelfPrefs.write(ticked, sort) })
+            }
+            // The book being read: where it is, and the way back into it.
+            if (!archived && reading != null && bookId != null) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                CoverImage(reading, 28.dp, 40.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    GridLabel(L("carnet.shelf.continue", reading.source?.progress?.chapterTitle.orEmpty()), 9.5.sp)
+                    Text(reading.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                GridButton(L("carnet.reading.resume"), symbol = "book", primary = true, small = true) { nav.push(Route.Resume(bookId, reading.title, reading.byline)) }
+            }
+        }
+        if (searching) SearchField(query, L("link_book.search")) { query = it }
+        GridRule()
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; scope.launch { fetch(); refreshing = false } }, modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize()) {
-                item(key = "head") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = PAGE).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val kinds = if (ticked.isEmpty()) L("carnet.shelf.everything") else ShelfKind.entries.filter { it in ticked }.map { kindLabel(it) }.joinToString(", ")
-                            val scopeLabel = if (archived) (if (ticked.isEmpty()) L("carnet.shelf.archived") else L("carnet.shelf.archived_kinds", kinds)) else kinds
-                            GridLabel(if (loading) scopeLabel else "${if (offline) L("carnet.offline") + " · " else ""}$scopeLabel · ${visible.size}", modifier = Modifier.weight(1f))
-                            if (archived) GridLabel(L("carnet.shelf.back_to_list"), color = theme.ink, underline = true, modifier = Modifier.clickable { archived = false })
-                            else if (ticked.isNotEmpty()) GridLabel(L("give.show_all"), color = theme.ink, underline = true, modifier = Modifier.clickable { ticked = emptySet(); ShelfPrefs.write(ticked, sort) })
-                        }
-                        Text("Carnet", style = wordmark(32.sp), color = theme.ink)
-                    }
-                }
-                if (searching) item(key = "search") { SearchField(query, L("link_book.search")) { query = it } }
-                item(key = "rule") { GridRule() }
                 when {
                     loading && entries.isEmpty() -> item { GridLoading(Modifier.heightIn(min = 240.dp)) }
                     error != null -> item { GridMessage(error!!) }
@@ -299,20 +320,17 @@ fun ShelfScreen(session: Session, nav: Navigator) {
             }
             if (!searching) AddEntryButton(Modifier.align(Alignment.BottomEnd).padding(end = PAGE, bottom = 16.dp)) { adding = true }
         }
-        // The footer: the book under way, and the kinds.
-        Column(Modifier.fillMaxWidth().background(theme.surface).navigationBarsPadding().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val bookId = reading?.source?.bookId
-            if (reading != null && bookId != null) Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                CoverImage(reading, 28.dp, 40.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    GridLabel(L("carnet.shelf.continue", reading.source?.progress?.chapterTitle.orEmpty()), 9.5.sp)
-                    Text(reading.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                GridButton(L("carnet.reading.resume"), symbol = "book", primary = true, small = true) { nav.push(Route.Resume(bookId, reading.title, reading.byline)) }
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (k in shelf?.kinds.orEmpty()) {
+        // The foot: the kinds, as a thin band the width and the place of the
+        // composer on Maurice's home screen, and under it the app's sections —
+        // so the row of icons sits the same way in either.
+        val kinds = shelf?.kinds.orEmpty().filter { it.kind != null }
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (kinds.isNotEmpty()) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(theme.surface).border(0.5.dp, theme.rule, RoundedCornerShape(22.dp))
+                    .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (k in kinds) {
                     val kind = k.kind ?: continue
                     KindChip(kindLabel(kind), k.count, kind in ticked) {
                         ticked = if (kind in ticked) ticked - kind else ticked + kind
@@ -320,8 +338,18 @@ fun ShelfScreen(session: Session, nav: Navigator) {
                     }
                 }
             }
+            bar?.invoke()
         }
     }
+    ShelfMenu(
+        menu, onDismiss = { menu = false }, member = member, householdName = household?.name.orEmpty(), serverUrl = household?.serverUrl.orEmpty(),
+        count = if (entries.isEmpty() || archived) null else entries.size, archived = archived,
+        onEntries = { archived = false }, onArchived = { archived = !archived },
+        onNotes = { nav.push(Route.Notes) }, onMaurice = { nav.push(Route.Maurice) },
+        proposals = host?.proposals ?: 0, onDomains = host?.openDomains,
+        // Settings are the app's, the same in every section; Carnet alone has its own sheet of who is here.
+        settings = host != null, onMember = host?.openSettings ?: { identity = true },
+    )
 
     pendingDelete?.let { entry ->
         AlertDialog(
@@ -350,31 +378,56 @@ fun ShelfScreen(session: Session, nav: Navigator) {
     }
     if (identity) IdentitySheet(session) { identity = false }
     // A row kept opens its entry, as a `carnet://entry/…` link does.
-    if (adding) AddEntrySheet(api, onOpen = CarnetRouter::openEntry) { adding = false }
+    if (adding) AddEntrySheet(api, tipKey = remember(nav) { offlineKey(nav.scope, "tip-add") }, onOpen = CarnetRouter::openEntry) { adding = false }
 }
 
-/** The member's menu: who is here (and the way to another), the shelf's views. */
+/**
+ * A side menu, as in Maurice's section: what is not an entry, and at its
+ * foot the member — who is here, and the way to Settings ([settings]) or to
+ * Carnet's own sheet. It slides in from the left over a dimmed list.
+ */
 @Composable
 private fun ShelfMenu(
     open: Boolean, onDismiss: () -> Unit, member: eu.chezmaurice.core.model.Member?, householdName: String, serverUrl: String,
-    count: Int?, archived: Boolean, onIdentity: () -> Unit, onEntries: () -> Unit, onArchived: () -> Unit, onNotes: () -> Unit, onMaurice: () -> Unit,
+    count: Int?, archived: Boolean, onEntries: () -> Unit, onArchived: () -> Unit, onNotes: () -> Unit, onMaurice: () -> Unit,
+    proposals: Int, onDomains: (() -> Unit)?, settings: Boolean, onMember: () -> Unit,
 ) {
     val theme = LocalMauriceTheme.current
-    DropdownMenu(open, onDismiss, modifier = Modifier.width(250.dp), containerColor = theme.surface) {
-        Row(Modifier.fillMaxWidth().clickable { onDismiss(); onIdentity() }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (member != null) MemberBadge(member.displayName, member.avatarColor, absoluteUrl(serverUrl, member.avatarUrl), 36.dp)
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(member?.displayName ?: L("picker.admin.submit"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
-                GridLabel(householdName, 9.sp)
+    val shift by animateDpAsState(if (open) 0.dp else (-320).dp, tween(220))
+    val dim by animateFloatAsState(if (open) 0.22f else 0f, tween(220))
+    if (!open && shift <= (-320).dp) return
+    if (open) eu.chezmaurice.maurice.chat.BackHandlerCompat(onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)).clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss))
+        Row(Modifier.offset(x = shift).width(300.dp).fillMaxHeight().background(theme.bg).clickable(remember { MutableInteractionSource() }, null) {}) {
+            Column(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding()) {
+                // Carnet's pipe beside its name, as the hat beside Maurice's.
+                Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    eu.chezmaurice.maurice.chat.CarnetPipe(30.dp, theme.ink)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Carnet", style = wordmark(22.sp), color = theme.ink)
+                }
+                MenuRow(L("carnet.shelf.entries"), "doc.text", count?.toString(), current = !archived) { onDismiss(); onEntries() }
+                MenuRow(L("carnet.shelf.archived"), "tray.full", null, current = archived) { onDismiss(); onArchived() }
+                MenuRow(L("carnet.shelf.notes"), "note.text", null, current = false) { onDismiss(); onNotes() }
+                MenuRow("Maurice", "bubble.left", null, current = false) { onDismiss(); onMaurice() }
+                // The member's domains and what Maurice proposes for them: the app's list,
+                // with the count of proposals not seen.
+                if (onDomains != null) MenuRow(L("domains.title"), "books.vertical", proposals.takeIf { it > 0 }?.toString(), current = false) { onDismiss(); onDomains() }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().clickable { onDismiss(); onMember() }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (member != null) MemberBadge(member.displayName, member.avatarColor, absoluteUrl(serverUrl, member.avatarUrl), 36.dp)
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(member?.displayName ?: L("picker.admin.submit"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
+                        GridLabel(householdName, 9.sp)
+                    }
+                    if (settings) Icon(DomainGlyphs.of("gearshape"), L("settings.title"), tint = theme.inkMute, modifier = Modifier.size(17.dp))
+                    else Text("⌄", color = theme.inkMute)
+                }
             }
-            Text("⌄", color = theme.inkMute)
+            Box(Modifier.width(0.5.dp).fillMaxHeight().background(theme.ruleHard))
         }
-        GridRule(modifier = Modifier.padding(horizontal = 14.dp))
-        MenuRow(L("carnet.shelf.entries"), "doc.text", count?.toString(), current = !archived) { onDismiss(); onEntries() }
-        MenuRow(L("carnet.shelf.archived"), "tray.full", null, current = archived) { onDismiss(); onArchived() }
-        MenuRow(L("carnet.shelf.notes"), "note.text", null, current = false) { onDismiss(); onNotes() }
-        MenuRow("Maurice", "bubble.left", null, current = false) { onDismiss(); onMaurice() }
     }
 }
 
@@ -383,12 +436,12 @@ private fun MenuRow(title: String, symbol: String, count: String?, current: Bool
     val theme = LocalMauriceTheme.current
     Row(
         Modifier.padding(horizontal = 6.dp).padding(top = 4.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(if (current) theme.rule else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(if (current) theme.rule else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(DomainGlyphs.of(symbol), null, tint = theme.ink, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(12.dp))
-        Text(title, fontSize = 15.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, color = theme.ink, modifier = Modifier.weight(1f))
+        Text(title, fontSize = 16.5.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, color = theme.ink, modifier = Modifier.weight(1f))
         if (count != null) GridLabel(count, 9.5.sp)
     }
 }

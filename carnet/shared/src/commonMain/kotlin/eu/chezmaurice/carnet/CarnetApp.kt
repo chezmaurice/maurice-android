@@ -44,6 +44,9 @@ import eu.chezmaurice.carnet.ui.LocalApi
 import eu.chezmaurice.core.carnet.ShelfEntry
 import eu.chezmaurice.core.session.Session
 import eu.chezmaurice.maurice.chat.BackHandlerCompat
+import eu.chezmaurice.maurice.sections.SectionActions
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
 import eu.chezmaurice.maurice.chat.ProvideMauriceLinks
 import eu.chezmaurice.maurice.domains.LocalAccent
 import eu.chezmaurice.maurice.onboarding.MemberPickerScreen
@@ -110,6 +113,8 @@ class Navigator(val scope: String) {
 object CarnetRouter {
     private val _entry = MutableStateFlow<String?>(null)
     val entry = _entry.asStateFlow()
+    /** Moved when the list of entries may have changed elsewhere (a push about one, the app that holds Carnet). */
+    val stale = MutableStateFlow(0)
     private val _conversation = MutableStateFlow<Pair<String?, String>?>(null)
     /** (household tag, conversation id). */
     val conversation = _conversation.asStateFlow()
@@ -175,50 +180,101 @@ fun CarnetApp(session: Session) {
                         // no list, field or sheet of one is shown to the next.
                         // The address too: a household that moved builds its clients again there.
                         else -> key(household.id, member.id, household.serverUrl) {
-                            val api = remember { session.api() }
                             // The language the member chose in Maurice, read again when they become active.
                             LaunchedEffect(Unit) { session.loadServerLocale() }
                             // Push (Android: UnifiedPush; none on the desktop): the conversations
                             // Maurice opens, the entries other members share, as on iOS.
                             eu.chezmaurice.maurice.platform.PushRegistrationEffect(session, platform = "carnet-android", appName = "Carnet")
-                            val nav = remember { "${household.id}#${member.id}".let { migrateLegacyOffline(it); Navigator(it) } }
-                            if (api != null) ProvideMauriceLinks(session) {
-                                val scope = rememberCoroutineScope()
-                                // Maurice, as Carnet holds him: the member's conversations and domains.
-                                val chat = remember(household.id, member.id) { ChatController(ChatApi(api), scope, member.id, client = api) }
-                                val domains = remember(household.id, member.id) { DomainStore(DomainsApi(api), scope) }
-                                LaunchedEffect(chat) { chat.probeDictation() }
-                                // The member's answer about the AI providers: no answer on file is a
-                                // no for the server, so it is asked before anything is refused.
-                                val consent = remember(household.id, member.id) { AiConsentStore(api) }
-                                CompositionLocalProvider(
-                                    LocalApi provides api, LocalAccent provides LocalMauriceTheme.current.ink,
-                                    LocalChat provides chat, LocalDomains provides domains,
-                                    LocalCarnetConsent provides consent,
-                                    // A [[link]] opens the entry it names (`collection/locale/slug`): its page reads the rest.
-                                    eu.chezmaurice.carnet.reading.LocalOpenWikiLink provides { link ->
-                                        link.entryId?.split('/')?.takeIf { it.size == 3 }?.let { (collection, locale, slug) ->
-                                            nav.push(Route.Entry(ShelfEntry(id = link.entryId!!, kindWire = collection, collection = collection, locale = locale, slug = slug, title = link.label)))
-                                        }
-                                    },
-                                ) {
-                                    if (nav.stack.isNotEmpty()) BackHandlerCompat { nav.pop() }
-                                    // A field focused on one page does not keep the keyboard up over the next.
-                                    val focus = LocalFocusManager.current
-                                    val keyboard = LocalSoftwareKeyboardController.current
-                                    LaunchedEffect(nav.stack.size) { focus.clearFocus(force = true); keyboard?.hide() }
-                                    Box(Modifier.fillMaxSize()) {
-                                        ShelfScreen(session, nav)
-                                        eu.chezmaurice.carnet.share.ShareHost(nav, session)
-                                        nav.stack.lastOrNull()?.let { route -> eu.chezmaurice.carnet.ui.FullScreen { RoutePage(session, nav, route) } }
-                                        CarnetConsent(session, consent)
-                                    }
-                                }
-                            }
+                            CarnetSection(session, household, member, host = null, bar = null)
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** What the app around Carnet offers it, when Carnet is a section of the Maurice app; null: Carnet alone. */
+val LocalCarnetHost = staticCompositionLocalOf<SectionActions?> { null }
+
+/** The host's row of sections, drawn at the foot of the list of entries (not on the pages above it). */
+val LocalSectionBar = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
+ * Carnet for a signed-in member: the list of entries and the pages above
+ * it. The whole of the Carnet app once paired, and — since 7 December 2026,
+ * as on iOS (`CarnetSection`) — one section of the Maurice app, which hands
+ * in [host] and its [bar]. There it follows the app's own session: no
+ * pairing, sign-in or push registration of its own.
+ */
+@Composable
+fun CarnetSection(session: Session, household: eu.chezmaurice.core.model.Household, member: eu.chezmaurice.core.model.Member, host: SectionActions?, bar: (@Composable () -> Unit)?) {
+    // A member who leaves the device takes what was kept for them.
+    remember(session) { session.onMemberGone = { h, m -> forgetMember("$h#$m") } }
+    val api = remember { session.api() } ?: return
+    val nav = remember { "${household.id}#${member.id}".let { migrateLegacyOffline(it); Navigator(it) } }
+    // In the Maurice app, the member's answer about the AI providers is the app's: asked there, read here.
+    val hostConsent = eu.chezmaurice.maurice.consent.LocalAiConsent.current.takeIf { host != null }
+    ProvideMauriceLinks(session) {
+        val scope = rememberCoroutineScope()
+        // Maurice, as Carnet holds him: the member's conversations and domains.
+        val chat = remember(household.id, member.id) { ChatController(ChatApi(api), scope, member.id, client = api) }
+        val domains = remember(household.id, member.id) { DomainStore(DomainsApi(api), scope) }
+        LaunchedEffect(chat) { chat.probeDictation() }
+        // The member's answer about the AI providers: no answer on file is a
+        // no for the server, so it is asked before anything is refused.
+        val consent = remember(household.id, member.id) { hostConsent ?: AiConsentStore(api) }
+        CompositionLocalProvider(
+            LocalApi provides api, LocalAccent provides LocalMauriceTheme.current.ink,
+            LocalChat provides chat, LocalDomains provides domains,
+            LocalCarnetConsent provides consent,
+            LocalCarnetHost provides host, LocalSectionBar provides bar,
+            // A [[link]] opens the entry it names (`collection/locale/slug`): its page reads the rest.
+            eu.chezmaurice.carnet.reading.LocalOpenWikiLink provides { link ->
+                link.entryId?.split('/')?.takeIf { it.size == 3 }?.let { (collection, locale, slug) ->
+                    nav.push(Route.Entry(ShelfEntry(id = link.entryId!!, kindWire = collection, collection = collection, locale = locale, slug = slug, title = link.label)))
+                }
+            },
+        ) {
+            if (nav.stack.isNotEmpty()) BackHandlerCompat { nav.pop() }
+            // A field focused on one page does not keep the keyboard up over the next.
+            val focus = LocalFocusManager.current
+            val keyboard = LocalSoftwareKeyboardController.current
+            LaunchedEffect(nav.stack.size) { focus.clearFocus(force = true); keyboard?.hide() }
+            Box(Modifier.fillMaxSize()) {
+                ShelfScreen(session, nav)
+                eu.chezmaurice.carnet.share.ShareHost(nav, session)
+                nav.stack.lastOrNull()?.let { route -> eu.chezmaurice.carnet.ui.FullScreen { RoutePage(session, nav, route) } }
+                CarnetConsent(session, consent, ask = host == null)
+            }
+        }
+    }
+}
+
+/**
+ * Carnet as the Maurice app holds it (`AppSections.carnet`): the launcher
+ * hands this in, since this module sits above Maurice's.
+ */
+object CarnetInMaurice : eu.chezmaurice.maurice.sections.CarnetHost {
+    @Composable
+    override fun Section(session: Session, household: eu.chezmaurice.core.model.Household, member: eu.chezmaurice.core.model.Member, actions: SectionActions, bar: @Composable () -> Unit) {
+        // Carnet's own words over the app's, in the member's language.
+        val prefs by session.prefs.collectAsState()
+        val strings by produceState<eu.chezmaurice.ui.Strings?>(null, prefs.locale) { value = loadCarnetStrings(prefs.locale) }
+        Box(Modifier.fillMaxSize().background(LocalMauriceTheme.current.bg)) {
+            val loaded = strings
+            if (loaded == null) {
+                // The words are not read yet: the row of sections all the same, so there is a way back.
+                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { bar() }
+                return@Box
+            }
+            CompositionLocalProvider(LocalStrings provides loaded) {
+                key(household.id, member.id, household.serverUrl) { CarnetSection(session, household, member, actions, bar) }
+            }
+        }
+    }
+
+    override fun openEntry(ref: String) = CarnetRouter.openEntry(ref)
+    override fun openSharedEntry(ref: String) = CarnetRouter.openSharedEntry(ref)
+    override fun entriesChanged() { CarnetRouter.stale.value++ }
 }
