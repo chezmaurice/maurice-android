@@ -42,8 +42,8 @@ android {
         applicationId = "eu.chezmaurice.maurice"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 36
-        versionName = "0.5.25"
+        versionCode = 37
+        versionName = "0.5.26"
     }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
