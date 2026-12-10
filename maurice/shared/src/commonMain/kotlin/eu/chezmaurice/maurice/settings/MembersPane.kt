@@ -1,5 +1,7 @@
 package eu.chezmaurice.maurice.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import eu.chezmaurice.ui.accessibilityLabel
 import eu.chezmaurice.core.net.shownMessage
 import androidx.compose.foundation.Canvas
@@ -26,19 +28,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -204,7 +202,7 @@ fun MembersPane(session: Session, household: Household, me: Member) {
         SetCard {
             invites.forEachIndexed { i, invite ->
                 if (i > 0) SetDivider()
-                IndexRow("envelope", formatInviteCode(invite.code), validUntil(invite.expiresAt)) {
+                IndexRow("envelope.open", formatInviteCode(invite.code), validUntil(invite.expiresAt)) {
                     shown = Shown(invite.code, strings("members.invite_someone"), invite.expiresAt, null)
                 }
             }
@@ -215,7 +213,7 @@ fun MembersPane(session: Session, household: Household, me: Member) {
             members.forEachIndexed { i, m ->
                 if (i > 0) SetDivider()
                 androidx.compose.runtime.CompositionLocalProvider(LocalAccent provides hexColor(m.avatarColor)) {
-                    IndexRow(if (m.role == Role.Admin) "trophy" else "person", m.displayName) { editing = m }
+                    IndexRow(if (m.role == Role.Admin) "crown" else "person", m.displayName) { editing = m }
                 }
             }
         }
@@ -298,49 +296,40 @@ private fun MemberSheet(
         run { onSaved(api.updateMember(member.id, trimmed, color)); onDismiss() }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.padding(24.dp).widthIn(max = 380.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(theme.surface).padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(hexColor(color)), contentAlignment = Alignment.Center) {
-                Text(trimmed.take(1).uppercase(), style = wordmark(24.sp), color = Color.White)
-            }
-            androidx.compose.material3.OutlinedTextField(
-                name, { name = it }, singleLine = true, label = { Text(L("member.name")) },
-                modifier = Modifier.widthIn(max = 260.dp),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words,
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Done,
-                ),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (hex in colours) {
-                    val picked = color.equals(hex, ignoreCase = true)
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape)
-                            .border(2.dp, if (picked) theme.ink else Color.Transparent, CircleShape)
-                            .clickable { color = hex }.padding(3.dp).clip(CircleShape).background(hexColor(hex)),
-                    )
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = onDeviceCode) { Text(L("members.new_device"), color = legible(accent, theme.isDark)) }
-                Text(L("member.new_device.hint"), fontSize = 12.sp, color = theme.inkMute, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-            error?.let { Text(it, fontSize = 13.sp, color = Color(0xFFC0392B)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onDismiss) { Text(L("common.cancel"), color = theme.ink) }
-                Button(
-                    onClick = ::save, enabled = !busy && trimmed.isNotEmpty() && changed,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                ) { Text(L("common.save")) }
-            }
-            if (!isSelf) androidx.compose.material3.TextButton(onClick = { confirmDelete = true }, enabled = !busy) {
-                Text(L("member.delete"), fontSize = 13.sp, color = Color(0xFFC0392B))
+    SetSheet(onDismiss) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(hexColor(color)), contentAlignment = Alignment.Center) {
+            Text(trimmed.take(1).uppercase(), style = wordmark(24.sp), color = Color.White)
+        }
+        Field(
+            name, L("member.name"), modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth(), centered = true, onDone = ::save,
+            keyboard = androidx.compose.foundation.text.KeyboardOptions(
+                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+            ),
+        ) { name = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (hex in colours) {
+                val picked = color.equals(hex, ignoreCase = true)
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape)
+                        .border(2.dp, if (picked) theme.ink else Color.Transparent, CircleShape)
+                        .clickable { color = hex }.padding(3.dp).clip(CircleShape).background(hexColor(hex)),
+                )
             }
         }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SetButton(L("members.new_device"), symbol = "qrcode", onClick = onDeviceCode)
+            Text(L("member.new_device.hint"), fontSize = 12.sp, color = theme.inkMute, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        error?.let { Text(it, fontSize = 13.sp, color = Color(0xFFC0392B)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SetButton(L("common.cancel"), onClick = onDismiss)
+            SetButton(L("common.save"), prominent = true, enabled = !busy && trimmed.isNotEmpty() && changed, onClick = ::save)
+        }
+        if (!isSelf) Text(
+            L("member.delete"), fontSize = 13.sp, color = Color(0xFFC0392B),
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy, role = androidx.compose.ui.semantics.Role.Button) { confirmDelete = true }.padding(horizontal = 8.dp, vertical = 6.dp),
+        )
     }
     if (confirmDelete) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -401,18 +390,13 @@ private fun CodeReasonDialog(member: Member, refused: String?, onDismiss: () -> 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(L("members.code_why.message", member.displayName), color = theme.inkSoft)
-                androidx.compose.material3.OutlinedTextField(
-                    reason, { reason = it }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(L("members.code_why.reason_placeholder")) },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                Field(
+                    reason, L("members.code_why.reason_placeholder"), singleLine = false, onDone = { if (trimmed.isNotEmpty()) onCreate(trimmed) },
+                    keyboard = androidx.compose.foundation.text.KeyboardOptions(
                         capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
                         imeAction = androidx.compose.ui.text.input.ImeAction.Done,
                     ),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (trimmed.isNotEmpty()) onCreate(trimmed) }),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = theme.ink, unfocusedTextColor = theme.ink, cursorColor = accent, focusedBorderColor = accent,
-                    ),
-                )
+                ) { reason = it }
                 refused?.let { Text(it, fontSize = 12.sp, color = Color(0xFFC0392B)) }
             }
         },
@@ -475,22 +459,19 @@ internal fun InviteDialog(
         }
         if (state == "used") { kotlinx.coroutines.delay(1_500); onDismiss() }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.padding(24.dp).widthIn(max = 380.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(theme.surface).padding(26.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(title, style = wordmark(20.sp), color = theme.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            for (line in lines) Text(line, fontSize = 13.sp, color = theme.inkSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            when (state) {
-                "used" -> Text("✓  " + L("devices.add.done"), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = theme.ink,
-                    modifier = Modifier.heightIn(min = 200.dp).wrapContentHeight())
-                "expired" -> Text(L("devices.add.expired"), fontSize = 15.sp, color = theme.inkMute,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.heightIn(min = 200.dp).wrapContentHeight())
-                else -> InviteCode(invitation, if (forBrowser) null else matrix, expiresAt, onRevoke, share, accent, forBrowser)
+    SetSheet(onDismiss) {
+        Text(title, style = wordmark(20.sp), color = theme.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        for (line in lines) Text(line, fontSize = 13.sp, color = theme.inkSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        when (state) {
+            "used" -> Row(Modifier.heightIn(min = 200.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.Icon(eu.chezmaurice.ui.DomainGlyphs.of("checkmark.circle.fill"), null, tint = theme.ink, modifier = Modifier.size(20.dp))
+                Text(L("devices.add.done"), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = theme.ink)
             }
-            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White)) { Text(L("common.done")) }
+            "expired" -> Text(L("devices.add.expired"), fontSize = 15.sp, color = theme.inkMute,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.heightIn(min = 200.dp).wrapContentHeight())
+            else -> InviteCode(invitation, if (forBrowser) null else matrix, expiresAt, onRevoke, share, accent, forBrowser)
         }
+        SetButton(L("common.done"), prominent = true, onClick = onDismiss)
     }
 }
 
@@ -526,11 +507,11 @@ private fun InviteCode(
             // Within the hour (a member's own code lasts minutes), the time left, counting down; further off, the date.
             (remaining(expiresAt, now) ?: validUntil(expiresAt))?.let { Text(it, fontSize = 12.sp, color = theme.inkMute) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (forBrowser) OutlinedButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); copied = true }) {
-                    Text(L(if (copied) "browser.connect.copied" else "browser.connect.copy"), color = legible(accent, theme.isDark))
+                if (forBrowser) SetButton(L(if (copied) "browser.connect.copied" else "browser.connect.copy"), symbol = if (copied) "checkmark" else "doc.on.doc") {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); copied = true
                 }
-                OutlinedButton(onClick = { share(link) }) { Text(L("members.share"), color = legible(accent, theme.isDark)) }
-                if (onRevoke != null) OutlinedButton(onClick = onRevoke) { Text(L("members.revoke"), color = Color(0xFFC0392B)) }
+                SetButton(L("members.share"), symbol = "square.and.arrow.up") { share(link) }
+                if (onRevoke != null) SetButton(L("members.revoke"), destructive = true, onClick = onRevoke)
             }
             // Installing the extension, browser by browser (the iOS sheet's link; its line
             // about Safari, whose extension comes with the Apple app, is not said here).
@@ -583,9 +564,8 @@ fun AvatarCrop(jpeg: ByteArray, onCancel: () -> Unit, onConfirm: (ByteArray) -> 
                 Text("+", color = theme.inkSoft)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(L("common.cancel"), color = theme.ink) }
-                Button(
-                    onClick = {
+                SetButton(L("common.cancel"), modifier = Modifier.weight(1f), onClick = onCancel)
+                SetButton(L("settings.avatar.use"), modifier = Modifier.weight(1f), prominent = true, onClick = {
                         // The circle's square, drawn again at 840 px: the offset scales with it.
                         val out = 840
                         val k = if (box.width > 0) out.toFloat() / box.width else 1f
@@ -594,9 +574,7 @@ fun AvatarCrop(jpeg: ByteArray, onCancel: () -> Unit, onConfirm: (ByteArray) -> 
                             drawPhoto(source, out.toFloat(), scale, offset * k)
                         }
                         encodeJpeg(bitmap, 90)?.let(onConfirm) ?: onCancel()
-                    },
-                    modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                ) { Text(L("settings.avatar.use")) }
+                    })
             }
         }
     }

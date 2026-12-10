@@ -1,46 +1,38 @@
 package eu.chezmaurice.maurice.onboarding
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +49,6 @@ import eu.chezmaurice.core.carnet.CarnetEntry
 import eu.chezmaurice.core.net.ApiError
 import eu.chezmaurice.core.session.Invitation
 import eu.chezmaurice.core.session.Session
-import eu.chezmaurice.maurice.describe
 import eu.chezmaurice.maurice.platform.QrScanner
 import eu.chezmaurice.maurice.platform.canScanQr
 import eu.chezmaurice.maurice.resources.Res
@@ -137,7 +128,7 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
-    var entering by remember { mutableStateOf<Entry?>(null) }
+    var entering by remember { mutableStateOf(false) }
     // « Créer mon Maurice » (Maurice only): the sign-up, or the wait for one under way.
     val offersSignup = brand == AppBrand.Maurice
     var signingUp by remember { mutableStateOf(false) }
@@ -147,7 +138,7 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
     var signupName by remember { mutableStateOf("") }
     fun signUp(code: String, name: String = "") {
         signupCode = code; signupName = name
-        entering = null; scanning = false; error = null
+        entering = false; scanning = false; error = null
         signingUp = true
     }
     // Back after quitting mid-sign-up: straight to the wait (not when adding another household).
@@ -194,7 +185,7 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
                 } else if (target != null) {
                     session.connect(target, brand.address)
                 }
-                entering = null
+                entering = false
                 onPaired()
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -246,12 +237,12 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
             colors = ButtonDefaults.buttonColors(containerColor = theme.ink, contentColor = theme.bg),
             modifier = wide,
         ) {
-            if (busy && entering == null) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
+            if (busy && !entering) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
             else Text(L(if (canScanQr) "invite.scan" else "welcome.paste_link"), fontSize = 16.sp)
         }
         Spacer(Modifier.height(10.dp))
         FilledTonalButton(
-            onClick = { error = null; entering = Entry.Any },
+            onClick = { error = null; entering = true },
             enabled = !busy,
             colors = ButtonDefaults.filledTonalButtonColors(containerColor = theme.surfaceAlt, contentColor = theme.ink),
             modifier = wide,
@@ -276,29 +267,25 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
     ) { Text(L("common.cancel"), color = theme.ink) }
     }
 
-    entering?.let { entry ->
-        ModalBottomSheet(
-            onDismissRequest = { if (!busy) entering = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = theme.surface,
-        ) {
+    if (entering) {
+        EntrySheet(
+            busy, error,
             // The code is the tower's, for a Maurice still to be made: on to the
             // sign-up with it, and with the address typed as the name wished for.
-            val withCode: ((String) -> Unit)? = (entry as? Entry.CodeNeedsAddress)?.takeIf { offersSignup }?.let { e ->
-                { typed -> signUp(e.code, eu.chezmaurice.core.signup.hostedName(typed, tower.zone).orEmpty()) }
-            }
-            EntrySheet(entry, busy, error, withCode) { text, address ->
-                val invitation = brand.invitation(text)
-                val code = brand.code(text)
-                val access = if (offersSignup && entry == Entry.Any) eu.chezmaurice.core.signup.accessCode(text) else null
-                when {
-                    invitation != null -> join(invitation)
-                    access != null -> signUp(access)
-                    code != null && address.isNullOrBlank() -> entering = Entry.CodeNeedsAddress(code)
-                    code != null -> join(null, address = address, code = code)
-                    entry is Entry.CodeNeedsAddress -> join(null, address = text, code = entry.code)
-                    else -> join(null, address = text)
-                }
+            withCode = if (offersSignup) { code, typed -> signUp(code, eu.chezmaurice.core.signup.hostedName(typed, tower.zone).orEmpty()) } else null,
+            onEdit = { error = null },
+            onDismiss = { if (!busy) entering = false },
+        ) { text, address ->
+            val invitation = brand.invitation(text)
+            val code = brand.code(text)
+            val access = if (offersSignup) eu.chezmaurice.core.signup.accessCode(text) else null
+            when {
+                invitation != null -> { join(invitation); null }
+                access != null -> { signUp(access); null }
+                // A code says nothing of where it belongs: the address too.
+                code != null && address.isNullOrBlank() -> code
+                code != null -> { join(null, address = address, code = code); null }
+                else -> { join(null, address = text); null }
             }
         }
     }
@@ -319,78 +306,61 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
     }
 }
 
-/** What the sheet asks for. */
-private sealed interface Entry {
-    /** A code, a link or an address: whichever the member has. */
-    data object Any : Entry
-    /** A code alone: the household's address too. */
-    data class CodeNeedsAddress(val code: String) : Entry
-}
-
 /** XXXX-XXXX or XXXXXXXX: no dot, no slash, eight letters and digits. */
 internal fun looksLikeCode(text: String): Boolean {
     val t = text.trim()
     return '.' !in t && '/' !in t && ':' !in t && t.uppercase().filter { it.isLetterOrDigit() }.length == 8
 }
 
+/**
+ * "Enter a code or an address" (`EntrySheet`): one field that takes an
+ * invitation link, an address, or a code alone. A code says nothing of where
+ * it belongs, so a second field asks for the household's address under it.
+ * [onSubmit] answers the code when it is one whose address is still needed.
+ */
 @Composable
 private fun EntrySheet(
-    entry: Entry, busy: Boolean, error: String?,
-    /** Maurice, a code alone: "No Maurice yet? Create one with this code", with what is typed. */
-    withCode: ((typed: String) -> Unit)?,
-    onSubmit: (text: String, address: String?) -> Unit,
+    busy: Boolean, error: String?,
+    /** Maurice, a code alone: "No Maurice yet? Create one with this code", with the address typed. */
+    withCode: ((code: String, typed: String) -> Unit)?,
+    onEdit: () -> Unit,
+    onDismiss: () -> Unit,
+    onSubmit: (text: String, address: String?) -> String?,
 ) {
     val theme = LocalMauriceTheme.current
-    var text by remember(entry) { mutableStateOf("") }
-    val title = when (entry) {
-        Entry.Any -> L("welcome.enter_code")
-        is Entry.CodeNeedsAddress -> L("welcome.address_needed")
-    }
+    var text by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    /** Set once the field holds a bare code: the address is then needed. */
+    var pendingCode by remember { mutableStateOf<String?>(null) }
     val urlPlaceholder = L("pairing.url_placeholder")
-    val placeholder = when {
-        entry == Entry.Any -> urlPlaceholder
-        // The address alone: Carnet iOS takes it from its example in the member's language
-        // (WelcomeView), the Maurice app writes it as is (PairingView).
-        LocalAppBrand.current == AppBrand.Carnet -> urlPlaceholder.split(" ").lastOrNull() ?: "chezmaurice.eu"
-        else -> "monfoyer.chezmaurice.eu"
-    }
-    val submit = { if (text.isNotBlank() && !busy) onSubmit(text.trim(), null) }
-    Column(
-        Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 24.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    // The address alone: Carnet iOS takes it from its example in the member's language
+    // (WelcomeView), the Maurice app writes it as is (PairingView).
+    val addressPlaceholder = if (LocalAppBrand.current == AppBrand.Carnet) urlPlaceholder.split(" ").lastOrNull() ?: "chezmaurice.eu" else "monfoyer.chezmaurice.eu"
+    val ready = text.isNotBlank() && (pendingCode == null || address.isNotBlank())
+    // The address stays in view while the household is asked, and after a refusal.
+    val submit = { if (ready && !busy) onSubmit(text.trim(), address.trim().takeIf { pendingCode != null && it.isNotEmpty() })?.let { pendingCode = it } }
+    val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go)
+    eu.chezmaurice.maurice.chat.FormSheet(
+        L("welcome.enter_code"), onDismiss = onDismiss, dismiss = L("common.cancel"),
+        action = L("pairing.connect"), actionEnabled = ready, busy = busy, onAction = submit,
     ) {
-        Text(title, style = wordmark(22.sp), color = theme.ink)
-        OutlinedTextField(
-            value = text, onValueChange = { text = it }, singleLine = true,
-            placeholder = { Text(placeholder) },
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go,
-            ),
-            keyboardActions = KeyboardActions(onGo = { submit() }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        // The inviter's address, not one to invent: an access code typed here
-        // belongs to the sign-up (20 November 2026).
-        if (withCode != null) {
-            Column {
-                Text(L("welcome.address_caption"), fontSize = 13.sp, color = theme.inkMute, lineHeight = 18.sp)
-                TextButton(onClick = { withCode(text.trim()) }, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                    Text(L("signup.with_code"), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = theme.ink)
-                }
-            }
+        eu.chezmaurice.maurice.chat.FormSection(null, footer = L("pairing.instructions")) {
+            eu.chezmaurice.maurice.chat.FormField(text, urlPlaceholder, singleLine = true, onDone = submit, keyboard = keyboard) { text = it; pendingCode = null; onEdit() }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-        Button(
-            onClick = submit, enabled = text.isNotBlank() && !busy,
-            colors = ButtonDefaults.buttonColors(containerColor = theme.ink, contentColor = theme.bg),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = theme.bg, strokeWidth = 2.dp)
-                Text(L("pairing.connect"), fontSize = 16.sp)
+        if (pendingCode != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            eu.chezmaurice.maurice.chat.FormSection(L("welcome.address_needed"), footer = L("welcome.address_caption").takeIf { withCode != null }) {
+                eu.chezmaurice.maurice.chat.FormField(address, addressPlaceholder, singleLine = true, onDone = submit, keyboard = keyboard) { address = it; onEdit() }
             }
+            // The inviter's address, not one to invent: an access code typed here
+            // belongs to the sign-up (20 November 2026).
+            if (withCode != null) Text(
+                L("signup.with_code"), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = theme.ink,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = !busy, role = androidx.compose.ui.semantics.Role.Button) { pendingCode?.let { withCode(it, address.trim()) } }
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+            )
         }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp)) }
     }
 }
 

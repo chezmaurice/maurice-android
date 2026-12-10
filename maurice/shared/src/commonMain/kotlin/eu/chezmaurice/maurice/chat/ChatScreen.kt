@@ -1,5 +1,7 @@
 package eu.chezmaurice.maurice.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.combinedClickable
 import eu.chezmaurice.core.model.LinkCard
 import androidx.compose.foundation.layout.width
@@ -20,7 +22,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.text.font.FontWeight
 import eu.chezmaurice.core.model.Participant
 import eu.chezmaurice.core.model.ConversationEntry
-import eu.chezmaurice.core.composer.ItemType
 import eu.chezmaurice.ui.hexColor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,7 +38,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import eu.chezmaurice.ui.MauriceIcons
@@ -56,7 +56,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -66,11 +65,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
@@ -81,14 +78,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -127,7 +120,6 @@ import eu.chezmaurice.ui.BoaterHat
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalMauriceTheme
 import eu.chezmaurice.ui.LocalStrings
-import eu.chezmaurice.ui.wordmark
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import eu.chezmaurice.maurice.domains.DomainGreeting
@@ -195,8 +187,8 @@ fun ChatScreen(
             when {
                 // On a phone the list is a drawer: the page not begun shows the way to it, a conversation the way back.
                 onMenu != null && state.active == null -> RoundControl(Icons.Default.Menu, L("chat.back_to_conversations"), onClick = onMenu)
-                onMenu != null -> RoundControl(Icons.AutoMirrored.Filled.ArrowBack, L("chat.back_to_conversations"), onClick = onMenu)
-                onBack != null -> RoundControl(Icons.AutoMirrored.Filled.ArrowBack, L("chat.back_to_conversations"), onClick = onBack)
+                onMenu != null -> RoundControl(eu.chezmaurice.ui.DomainGlyphs.of("chevron.left"), L("chat.back_to_conversations"), onClick = onMenu)
+                onBack != null -> RoundControl(eu.chezmaurice.ui.DomainGlyphs.of("chevron.left"), L("chat.back_to_conversations"), onClick = onBack)
             }
             // The member's domains this conversation has to do with.
             val domainStore = LocalDomains.current
@@ -241,7 +233,7 @@ fun ChatScreen(
                         Icon(DomainGlyphs.of("person.badge.plus"), L("chat.add_someone_help"), tint = theme.inkSoft, modifier = Modifier.size(20.dp))
                     }
                     Box(Modifier.size(CONTROL).clickable(role = androidx.compose.ui.semantics.Role.Button) { showDetails = true }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.MoreVert, L("chat.details"), tint = theme.inkSoft, modifier = Modifier.size(20.dp))
+                        Icon(eu.chezmaurice.ui.DomainGlyphs.of("ellipsis"), L("chat.details"), tint = theme.inkSoft, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -452,10 +444,14 @@ private fun ReceivedBand(household: String, accent: Color, onContinue: () -> Uni
 @Composable
 private fun Greeting(member: Member, modifier: Modifier) {
     val theme = LocalMauriceTheme.current
-    Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        BoaterHat(size = 40.dp, color = theme.inkMute)
-        Spacer(Modifier.height(16.dp))
-        Text(L("chat.greeting", member.displayName), style = wordmark(24.sp), color = theme.ink)
+    // iOS EmptyState: the hat in full ink, the greeting in a serif italic, a line of small type under it.
+    Column(modifier.padding(horizontal = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        BoaterHat(size = 36.dp, color = theme.ink)
+        Text(
+            L("chat.greeting", member.displayName), color = theme.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            fontFamily = FontFamily.Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 32.sp, lineHeight = 38.sp,
+        )
+        Text(L("chat.new_conversation_hint"), fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, letterSpacing = 0.5.sp, color = theme.inkMute)
     }
 }
 
@@ -520,20 +516,29 @@ private fun MessageRow(
             val name: @Composable () -> Unit = {
                 if (author != null) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(author.displayName, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = legible(hexColor(author.avatarColor), theme.isDark))
-                    if (!mine) SafetyMenu(author.displayName, onReport, onBlock)
                 }
             }
             // A message that is only an article its card covers has no bubble: the card, under its author's name.
             if (pieces.isEmpty() && links.isNotEmpty()) name()
-            else Column(
-                Modifier.widthIn(max = 560.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(theme.surface)
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                if (author != null) { name(); Spacer(Modifier.size(2.dp)) }
-                // What was pasted or shared rides as cards, as it did in the composer.
-                MessagePieces(pieces, serverUrl, theme.bg)
+            else Box {
+                // Someone else's message in a room: a long press offers to report it or block its author.
+                var safety by remember { mutableStateOf(false) }
+                val others = author != null && !mine
+                Column(
+                    Modifier.widthIn(max = 560.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(theme.surfaceAlt)
+                        .then(if (others) Modifier.combinedClickable(onClick = {}, onLongClick = { safety = true }) else Modifier)
+                        .padding(horizontal = 15.dp, vertical = 11.dp)
+                ) {
+                    if (author != null) { name(); Spacer(Modifier.size(2.dp)) }
+                    // What was pasted or shared rides as cards, as it did in the composer.
+                    MessagePieces(pieces, serverUrl, theme.bg)
+                }
+                if (author != null) DropdownMenu(expanded = safety, onDismissRequest = { safety = false }) {
+                    DropdownMenuItem(text = { Text(L("report.message")) }, onClick = { safety = false; onReport() })
+                    DropdownMenuItem(text = { Text(L("report.block", author.displayName), color = MaterialTheme.colorScheme.error) }, onClick = { safety = false; onBlock() })
+                }
             }
             if (links.isNotEmpty()) {
                 val openLink = eu.chezmaurice.maurice.composer.rememberLinkOpener(LocalComposer.current)
@@ -719,20 +724,6 @@ internal fun roomLineText(line: RoomLine, memberId: String, words: (String, Arra
 }
 
 /** Report the message, or block its author — only in a room, on others' messages. */
-@Composable
-private fun SafetyMenu(name: String, onReport: () -> Unit, onBlock: () -> Unit) {
-    val theme = LocalMauriceTheme.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Text("  ⋯", fontSize = 13.sp, color = theme.inkMute, modifier = Modifier.clickable { open = true })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(L("report.message")) }, onClick = { open = false; onReport() })
-            DropdownMenuItem(text = { Text(L("report.block", name), color = MaterialTheme.colorScheme.error) }, onClick = { open = false; onBlock() })
-        }
-    }
-}
-
-/** "Copy", then "Copied" for a moment — the Markdown as written. */
 @Composable
 private fun CopyButton(text: String) {
     val theme = LocalMauriceTheme.current
@@ -1123,6 +1114,8 @@ private fun Composer(
                             text = { Text(L("composer.paste_image")) },
                             leadingIcon = { Icon(MauriceIcons.ContentPaste, null, Modifier.size(18.dp)) }, onClick = { menu = false; pasteImage() },
                         )
+                        // What rides with this message above, what the conversation reads and uses below.
+                        if (onAddContext != null || onOpenTools != null) HorizontalDivider(color = theme.rule)
                         if (onAddContext != null) DropdownMenuItem(
                             text = { Text(L("chat.add_context")) },
                             leadingIcon = { Icon(DomainGlyphs.of("text.badge.plus"), null, Modifier.size(18.dp)) }, onClick = { menu = false; onAddContext() },

@@ -1,5 +1,8 @@
 package eu.chezmaurice.carnet.shelf
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import eu.chezmaurice.carnet.ui.GridChromeRow
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalStrings
 import eu.chezmaurice.carnet.ui.kindLabel
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -28,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -45,17 +46,13 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,11 +86,9 @@ import eu.chezmaurice.carnet.ui.GridRule
 import eu.chezmaurice.carnet.ui.KindChip
 import eu.chezmaurice.carnet.ui.LocalApi
 import eu.chezmaurice.carnet.ui.MemberBadge
-import eu.chezmaurice.ui.accessibilityLabel
 import eu.chezmaurice.carnet.ui.PAGE
 import eu.chezmaurice.carnet.ui.StateMark
 import eu.chezmaurice.core.carnet.GardenApi
-import eu.chezmaurice.core.carnet.KindCount
 import eu.chezmaurice.core.carnet.Shelf
 import eu.chezmaurice.core.carnet.ShelfEntry
 import eu.chezmaurice.core.carnet.ShelfKind
@@ -255,15 +250,8 @@ fun ShelfScreen(session: Session, nav: Navigator) {
     val bookId = reading?.source?.bookId
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // The chrome: the menu, search, sort.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                GridIconButton(Icons.Default.Menu, L("carnet.menu")) { menu = true }
-                // Domain proposals not seen yet: they are in the menu.
-                if ((host?.proposals ?: 0) > 0) Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 5.dp).size(8.dp).clip(CircleShape).background(theme.ink))
-            }
-            Spacer(Modifier.weight(1f))
+        GridChromeRow(trailing = {
             GridIconButton(Icons.Default.Search, L("carnet.search"), on = searching) { searching = !searching; if (!searching) query = "" }
-            Spacer(Modifier.width(8.dp))
             Box {
                 var sortOpen by remember { mutableStateOf(false) }
                 GridIconButton(DomainGlyphs.of("arrow.up.arrow.down"), L("carnet.sort"), on = sort != Sort.Activity) { sortOpen = true }
@@ -273,6 +261,12 @@ fun ShelfScreen(session: Session, nav: Navigator) {
                         onClick = { sortOpen = false; sort = s; ShelfPrefs.write(ticked, s) },
                     )
                 }
+            }
+        }) {
+            Box {
+                GridIconButton(Icons.Default.Menu, L("carnet.menu")) { menu = true }
+                // Domain proposals not seen yet: they are in the menu.
+                if ((host?.proposals ?: 0) > 0) Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 5.dp).size(8.dp).clip(CircleShape).background(theme.ink))
             }
         }
         // The head stays put — what is shown, the book being read, the search
@@ -326,7 +320,7 @@ fun ShelfScreen(session: Session, nav: Navigator) {
         val kinds = shelf?.kinds.orEmpty().filter { it.kind != null }
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (kinds.isNotEmpty()) Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(theme.surface).border(0.5.dp, theme.rule, RoundedCornerShape(22.dp))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(theme.surface).border(0.5.dp, theme.ruleHard, RoundedCornerShape(30.dp))
                     .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -408,7 +402,7 @@ private fun ShelfMenu(
                     Text("Carnet", style = wordmark(22.sp), color = theme.ink)
                 }
                 MenuRow(L("carnet.shelf.entries"), "doc.text", count?.toString(), current = !archived) { onDismiss(); onEntries() }
-                MenuRow(L("carnet.shelf.archived"), "tray.full", null, current = archived) { onDismiss(); onArchived() }
+                MenuRow(L("carnet.shelf.archived"), "archivebox", null, current = archived) { onDismiss(); onArchived() }
                 MenuRow(L("carnet.shelf.notes"), "note.text", null, current = false) { onDismiss(); onNotes() }
                 MenuRow("Maurice", "bubble.left", null, current = false) { onDismiss(); onMaurice() }
                 // The member's domains and what Maurice proposes for them: the app's list,

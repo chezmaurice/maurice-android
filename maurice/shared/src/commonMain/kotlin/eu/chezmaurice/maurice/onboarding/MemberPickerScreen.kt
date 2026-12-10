@@ -1,5 +1,10 @@
 package eu.chezmaurice.maurice.onboarding
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,17 +41,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +70,6 @@ import eu.chezmaurice.core.session.typedInviteCode
 import eu.chezmaurice.maurice.absoluteUrl
 import eu.chezmaurice.maurice.describe
 import eu.chezmaurice.ui.Avatar
-import eu.chezmaurice.ui.BoaterHat
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalMauriceTheme
 import eu.chezmaurice.ui.LocalStrings
@@ -175,6 +173,7 @@ fun MemberPickerScreen(session: Session, household: Household) {
 
     var options by remember { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
     EntryGround {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(EntryMargin),
@@ -182,13 +181,12 @@ fun MemberPickerScreen(session: Session, household: Household) {
         verticalArrangement = Arrangement.Center,
     ) {
       EntryCard {
-        AppEmblem(72.dp)
-        Spacer(Modifier.height(16.dp))
-        Text(household.name, style = wordmark(28.sp), color = theme.ink, textAlign = TextAlign.Center)
-        Text("${LocalAppBrand.current.name} · Chez Maurice", fontSize = 13.sp, color = theme.inkMute)
-        Spacer(Modifier.height(28.dp))
-        Text(L("picker.title"), fontSize = 20.sp, color = theme.ink)
-        Spacer(Modifier.height(24.dp))
+        AppEmblem(56.dp)
+        Spacer(Modifier.height(10.dp))
+        Text(L("picker.title"), style = wordmark(30.sp), color = theme.ink, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        HouseholdMenu(session, household) { adding = true }
+        Spacer(Modifier.height(22.dp))
 
         // A fresh device knows no one yet: what to do, rather than an empty grid.
         // An invitation received here and not used yet stays on offer (Household.invite).
@@ -199,8 +197,8 @@ fun MemberPickerScreen(session: Session, household: Household) {
         }
         if (household.members.isNotEmpty()) {
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
                 modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
             ) {
                 for (member in household.members.sortedBy { it.displayName.lowercase() }) {
@@ -220,25 +218,32 @@ fun MemberPickerScreen(session: Session, household: Household) {
                         }.padding(6.dp),
                     ) {
                         Avatar(member.displayName, member.avatarColor, absoluteUrl(household.serverUrl, member.avatarUrl), size = 64.dp)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             member.displayName, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = theme.ink,
                             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                         )
                         if (member.hasPin) {
-                            Icon(Icons.Default.Lock, contentDescription = L("sheet.pin_required"), tint = theme.inkMute, modifier = Modifier.size(11.dp))
+                            Icon(Icons.Default.Lock, contentDescription = L("sheet.pin_required"), tint = theme.inkMute, modifier = Modifier.padding(top = 2.dp).size(10.dp))
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(32.dp))
+            // An invitation received here and not used yet: still on offer.
+            if (kept != null) {
+                Spacer(Modifier.height(18.dp))
+                if (busy && panel == null) CircularProgressIndicator(Modifier.size(18.dp), color = theme.inkMute, strokeWidth = 2.dp)
+                else Text(L("picker.invite_kept"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = theme.ink, modifier = Modifier.clip(CircleShape).clickable { error = null; resumeInvite() }.padding(horizontal = 12.dp, vertical = 8.dp))
+            }
+            Spacer(Modifier.height(22.dp))
         }
 
-        Button(
+        // The ink button only when no one is here yet: with members, the code is under "More options".
+        if (household.members.isEmpty()) Button(
             onClick = { error = null; if (kept != null) resumeInvite() else panel = Panel.Code },
             enabled = !busy || panel != null,
             colors = ButtonDefaults.buttonColors(containerColor = theme.ink, contentColor = theme.bg),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().height(50.dp),
         ) {
             if (busy && panel == null) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
             else Text(L(if (kept != null) "picker.invite_kept" else "enroll.cta"), fontSize = 16.sp)
@@ -247,27 +252,38 @@ fun MemberPickerScreen(session: Session, household: Household) {
             Spacer(Modifier.height(12.dp))
             Text(it, color = theme.inkSoft, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
-        Spacer(Modifier.height(4.dp))
-        // The admin's password and forgetting the household: rarer, out of the way.
-        Box {
-            TextButton(onClick = { options = true }) { Text(L("welcome.more_options"), color = theme.inkSoft, fontSize = 14.sp) }
-            androidx.compose.material3.DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = theme.surface) {
-                androidx.compose.material3.DropdownMenuItem(text = { Text(L("picker.admin_signin")) }, onClick = { options = false; error = null; panel = Panel.Admin })
-                androidx.compose.material3.DropdownMenuItem(text = { Text(L("picker.disconnect")) }, onClick = { options = false; forgetting = true })
-            }
-        }
         if (error == null && ended) {
-            Spacer(Modifier.height(16.dp))
             Text(L("picker.session_ended"), color = theme.inkSoft, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
         }
         error?.let {
-            Spacer(Modifier.height(16.dp))
             Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+        }
+        if (household.members.isEmpty()) Spacer(Modifier.height(16.dp))
+        // Everything that is not "pick yourself": an invitation code, the
+        // admin's password, forgetting this household on this device.
+        Box {
+            Text(
+                L("welcome.more_options"), color = theme.ink, fontSize = 15.sp,
+                modifier = Modifier.clip(CircleShape).background(theme.surface).border(0.5.dp, theme.ruleHard, CircleShape).clickable { options = true }.padding(horizontal = 16.dp, vertical = 9.dp),
+            )
+            androidx.compose.material3.DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = theme.surface) {
+                @Composable fun glyph(name: String, tint: androidx.compose.ui.graphics.Color = theme.inkSoft) = Icon(eu.chezmaurice.ui.DomainGlyphs.of(name), null, tint = tint, modifier = Modifier.size(18.dp))
+                val red = androidx.compose.ui.graphics.Color(0xFFC0392B)
+                androidx.compose.material3.DropdownMenuItem(text = { Text(L("enroll.cta")) }, leadingIcon = { glyph("envelope.open") }, onClick = { options = false; error = null; panel = Panel.Code })
+                androidx.compose.material3.DropdownMenuItem(text = { Text(L("picker.admin_signin")) }, leadingIcon = { glyph("key") }, onClick = { options = false; error = null; panel = Panel.Admin })
+                androidx.compose.material3.HorizontalDivider(color = theme.rule)
+                androidx.compose.material3.DropdownMenuItem(text = { Text(L("picker.disconnect"), color = red) }, leadingIcon = { glyph("rectangle.portrait.and.arrow.right", red) }, onClick = { options = false; forgetting = true })
+            }
         }
       }
     }
     }
     if (forgetting) ForgetHouseholdDialog(session, household) { forgetting = false }
+    if (adding) Dialog(onDismissRequest = { adding = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(theme.bg)) { PairingScreen(session, onPaired = { adding = false }, onCancel = { adding = false }) }
+    }
 
     when (val p = panel) {
         null -> {}
@@ -280,7 +296,7 @@ fun MemberPickerScreen(session: Session, household: Household) {
                 try { session.setPin(p.pending, pin); panel = null } catch (e: Throwable) { error = strings.describe(e) } finally { busy = false }
             }
         }
-        is Panel.PinEntry -> PinEntryDialog(p.member, busy, error, onDismiss = { panel = null }) { pin ->
+        is Panel.PinEntry -> PinEntryDialog(p.member, household.serverUrl, busy, error, onDismiss = { panel = null }) { pin ->
             busy = true; error = null
             scope.launch {
                 try { session.loginWithPin(p.member, pin); panel = null }
@@ -297,10 +313,41 @@ fun MemberPickerScreen(session: Session, household: Household) {
     }
 }
 
+/** The household this picker is for, as a menu: the others paired on this device, and adding one more. */
+@Composable
+private fun HouseholdMenu(session: Session, household: Household, onAdd: () -> Unit) {
+    val theme = LocalMauriceTheme.current
+    val households = session.state.collectAsState().value.households
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.clip(CircleShape).clickable { open = true }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).background(hexColor(household.color, theme.inkSoft)), contentAlignment = Alignment.Center) {
+                Text(household.name.take(1).uppercase(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color.White)
+            }
+            Text(household.name, fontSize = 15.sp, color = theme.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(eu.chezmaurice.ui.DomainGlyphs.of("chevron.right"), null, tint = theme.inkSoft, modifier = Modifier.size(10.dp).graphicsLayer { rotationZ = 90f })
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.surface) {
+            for (h in households) androidx.compose.material3.DropdownMenuItem(
+                text = { Text(h.name) },
+                leadingIcon = { if (h.id == household.id) Icon(eu.chezmaurice.ui.DomainGlyphs.of("checkmark"), null, tint = theme.ink, modifier = Modifier.size(16.dp)) },
+                onClick = { open = false; session.selectHousehold(h.id) },
+            )
+            androidx.compose.material3.HorizontalDivider(color = theme.rule)
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(L("household.add")) },
+                leadingIcon = { Icon(eu.chezmaurice.ui.DomainGlyphs.of("plus"), null, tint = theme.inkSoft, modifier = Modifier.size(16.dp)) },
+                onClick = { open = false; onAdd() },
+            )
+        }
+    }
+}
+
 /**
- * A small panel over the picker. Not an AlertDialog: that one stays put when
- * the keyboard opens and its buttons end up under it. This one rides above
- * the keyboard, and the keyboard's own action key confirms (see [Confirm]).
+ * A step of signing in, as iOS's `StepSheet`: a sheet from the foot of the
+ * screen, Cancel and the action in its head, what it asks under them. It
+ * rides above the keyboard, and the keyboard's own action key confirms (see
+ * [Confirm]).
  */
 @Composable
 private fun Sheet(
@@ -321,24 +368,53 @@ private fun Sheet(
         onDismissRequest = { if (!busy) onDismiss?.invoke() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = onDismiss != null, dismissOnClickOutside = onDismiss != null),
     ) {
-        Box(Modifier.fillMaxSize().imePadding().padding(24.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
+            val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             Column(
-                Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp)).background(theme.surface)
-                    .verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(shape).background(theme.bg)
+                    .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 28.dp),
             ) {
-                Text(title, color = theme.ink, fontSize = 22.sp)
-                subtitle?.let { Text(it, color = theme.inkSoft, fontSize = 14.sp) }
-                CompositionLocalProvider(LocalConfirm provides submit) { content() }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    if (onDismiss != null) TextButton(onClick = onDismiss, enabled = !busy) { Text(L("picker.pin.cancel"), color = theme.inkSoft) }
-                    TextButton(onClick = submit, enabled = canConfirm && !busy) { Text(confirm, color = theme.ink) }
+                eu.chezmaurice.maurice.chat.SheetHeader(title, onDone = { if (!busy) onDismiss?.invoke() }, doneLabel = if (onDismiss != null) L("picker.pin.cancel") else "") {
+                    if (busy) CircularProgressIndicator(Modifier.padding(end = 14.dp).size(18.dp), color = theme.inkMute, strokeWidth = 2.dp)
+                    else Text(
+                        confirm, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (canConfirm) theme.ink else theme.inkMute,
+                        modifier = Modifier.clip(CircleShape).clickable(enabled = canConfirm, role = androidx.compose.ui.semantics.Role.Button, onClick = submit).padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+                Column(Modifier.padding(horizontal = 20.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    subtitle?.let { eu.chezmaurice.maurice.settings.SetCaption(it) }
+                    CompositionLocalProvider(LocalConfirm provides submit) { content() }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
                 }
             }
         }
     }
+}
+
+/** A step's field: on a card of its own, no outline. */
+@Composable
+private fun StepField(
+    value: TextFieldValue, placeholder: String, options: KeyboardOptions, actions: KeyboardActions = KeyboardActions.Default,
+    secret: Boolean = false, onChange: (TextFieldValue) -> Unit,
+) {
+    val theme = LocalMauriceTheme.current
+    val shape = RoundedCornerShape(12.dp)
+    androidx.compose.foundation.text.BasicTextField(
+        value, onChange, singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, color = theme.ink),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.ink),
+        visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = options, keyboardActions = actions,
+        modifier = Modifier.fillMaxWidth().clip(shape).background(theme.surfaceAlt).border(0.5.dp, theme.rule, shape).padding(horizontal = 14.dp, vertical = 13.dp),
+        decorationBox = { inner -> Box { if (value.text.isEmpty()) Text(placeholder, fontSize = 17.sp, color = theme.inkMute); inner() } },
+    )
+}
+
+@Composable
+private fun StepField(value: String, placeholder: String, options: KeyboardOptions, actions: KeyboardActions = KeyboardActions.Default, secret: Boolean = false, onChange: (String) -> Unit) {
+    var field by remember { mutableStateOf(TextFieldValue(value)) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    StepField(field, placeholder, options, actions, secret) { field = it; onChange(it.text) }
 }
 
 /** What the keyboard's action key does inside a [Sheet]: the sheet's confirm. */
@@ -355,17 +431,10 @@ private fun CodeDialog(busy: Boolean, error: String?, notice: String?, onDismiss
     var code by remember { mutableStateOf(TextFieldValue("")) }
     val clean = code.text.uppercase().filter { it.isLetterOrDigit() }
     Sheet(L("enroll.title"), L("enroll.subtitle"), L("enroll.submit"), clean.length == 8, busy, error, onDismiss, { onSubmit(clean) }) {
-        OutlinedTextField(
-            value = code,
-            onValueChange = {
+        StepField(code, L("enroll.placeholder"), KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done), confirmOnDone()) {
                 val formatted = typedInviteCode(it.text)
                 code = TextFieldValue(formatted, selection = TextRange(formatted.length))
-            },
-            placeholder = { Text(L("enroll.placeholder")) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-            keyboardActions = confirmOnDone(),
-        )
+        }
         // Waited for, not refused: in the ink of a caption, not an error's red.
         notice?.let { Text(it, fontSize = 13.sp, color = LocalMauriceTheme.current.inkSoft) }
     }
@@ -379,12 +448,7 @@ private fun ProfileDialog(household: String?, busy: Boolean, error: String?, onD
     var colour by remember { mutableStateOf(PROFILE_COLOURS.first()) }
     Sheet(L("enroll.profile.title"), listOfNotNull(household, L("enroll.profile.subtitle")).joinToString("\n"), L("enroll.submit"),
         name.isNotBlank(), busy, error, onDismiss, { onSubmit(name.trim().take(40), colour) }) {
-        OutlinedTextField(
-            value = name, onValueChange = { name = it.take(40) }, singleLine = true,
-            placeholder = { Text(L("enroll.profile.name")) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-            keyboardActions = confirmOnDone(),
-        )
+        StepField(name, L("enroll.profile.name"), KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done), confirmOnDone()) { name = it.take(40) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (c in PROFILE_COLOURS) {
                 Box(
@@ -399,15 +463,7 @@ private fun ProfileDialog(household: String?, busy: Boolean, error: String?, onD
 
 @Composable
 private fun PinField(value: String, placeholder: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { onChange(it.filter(Char::isDigit).take(6)) },
-        placeholder = { Text(placeholder) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-        keyboardActions = confirmOnDone(),
-    )
+    StepField(value, placeholder, KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done), confirmOnDone(), secret = true) { onChange(it.filter(Char::isDigit).take(6)) }
 }
 
 @Composable
@@ -429,11 +485,13 @@ private fun PinSetupDialog(busy: Boolean, error: String?, onSubmit: (String) -> 
 }
 
 @Composable
-private fun PinEntryDialog(member: Member, busy: Boolean, error: String?, onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
+private fun PinEntryDialog(member: Member, serverUrl: String, busy: Boolean, error: String?, onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
     var pin by remember { mutableStateOf("") }
     // A PIN refused is cleared for the next try, as on iOS.
     androidx.compose.runtime.LaunchedEffect(error) { if (error != null) pin = "" }
     Sheet(member.displayName, L("picker.pin.title"), L("picker.pin.submit"), pin.length in 4..6, busy, error, onDismiss, { onSubmit(pin) }) {
+        // Who is signing in, over the field.
+        Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) { Avatar(member.displayName, member.avatarColor, absoluteUrl(serverUrl, member.avatarUrl), size = 64.dp) }
         PinField(pin, L("picker.pin.placeholder")) { pin = it }
     }
 }
@@ -444,17 +502,7 @@ private fun AdminDialog(busy: Boolean, error: String?, onDismiss: () -> Unit, on
     var password by remember { mutableStateOf("") }
     Sheet(L("picker.admin.title"), L("picker.admin.subtitle"), L("picker.admin.submit"),
         username.isNotBlank() && password.isNotEmpty(), busy, error, onDismiss, { onSubmit(username, password) }) {
-        OutlinedTextField(
-            value = username, onValueChange = { username = it }, singleLine = true,
-            placeholder = { Text(L("picker.admin.username")) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
-        )
-        OutlinedTextField(
-            value = password, onValueChange = { password = it }, singleLine = true,
-            placeholder = { Text(L("picker.admin.password")) },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = confirmOnDone(),
-        )
+        StepField(username, L("picker.admin.username"), KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next)) { username = it }
+        StepField(password, L("picker.admin.password"), KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), confirmOnDone(), secret = true) { password = it }
     }
 }

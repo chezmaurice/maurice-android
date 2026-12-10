@@ -1,5 +1,9 @@
 package eu.chezmaurice.carnet.reading
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import eu.chezmaurice.carnet.ui.GridChromeRow
+import eu.chezmaurice.carnet.ui.GlassFooter
 import androidx.compose.ui.semantics.Role
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalStrings
@@ -22,18 +26,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -222,15 +222,12 @@ fun BookReader(nav: Navigator, bookId: Int, title: String, byline: String?, chap
                 )
             }
         }
-        Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged { topHeight = it.height }.readerChrome(chromeHidden, top = true)
-                .background(theme.bg).statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GridIconButton(Icons.AutoMirrored.Filled.ArrowBack, L("carnet.back")) { flush(); nav.pop() }
-            Spacer(Modifier.weight(1f))
+        GridChromeRow(
+            Modifier.align(Alignment.TopCenter).onSizeChanged { topHeight = it.height }.readerChrome(chromeHidden, top = true)
+                .background(theme.bg).statusBarsPadding(),
+            leading = { GridIconButton(eu.chezmaurice.ui.DomainGlyphs.of("chevron.left"), L("carnet.back")) { flush(); nav.pop() } },
+        trailing = {
             ReaderSizeButton { size = it }
-            Spacer(Modifier.width(8.dp))
             GridIconButton(DomainGlyphs.of(if (bookmarkId != null) "bookmark.fill" else "bookmark"), if (bookmarkId != null) L("carnet.bookmark.remove") else L("carnet.bookmark.add"), on = bookmarkId != null) {
                 val (s, v) = chapter.slug to view
                 scope.launch {
@@ -241,11 +238,10 @@ fun BookReader(nav: Navigator, bookId: Int, title: String, byline: String?, chap
                     }
                 }
             }
-        }
+        })
         // Where you are; text or summary; the chapter; a note.
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bottomHeight = it.height }.readerChrome(chromeHidden, top = false)
-                .background(theme.surface).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 12.dp),
+        GlassFooter(Modifier.align(Alignment.BottomCenter).onSizeChanged { bottomHeight = it.height }.readerChrome(chromeHidden, top = false).navigationBarsPadding()) { Column(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -266,7 +262,7 @@ fun BookReader(nav: Navigator, bookId: Int, title: String, byline: String?, chap
                     Modifier.clip(CircleShape).clickable(enabled = !talk.opening) { talkToMaurice() }.accessibilityLabel(L("carnet.reader.talk_chapter")),
                 )
             }
-        }
+        } }
         ReaderTalkOverlay(talk)
     }
 

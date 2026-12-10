@@ -1,5 +1,8 @@
 package eu.chezmaurice.maurice.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import eu.chezmaurice.core.net.shownMessage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +31,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -36,11 +38,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,7 +68,6 @@ import eu.chezmaurice.core.settings.SettingsApi
 import eu.chezmaurice.maurice.consent.AiDataList
 import eu.chezmaurice.maurice.consent.AiProviderList
 import eu.chezmaurice.maurice.consent.LocalAiConsent
-import eu.chezmaurice.core.settings.Upload
 import eu.chezmaurice.maurice.chat.legible
 import eu.chezmaurice.maurice.domains.LocalAccent
 import eu.chezmaurice.maurice.domains.dashedBorder
@@ -122,14 +121,44 @@ internal fun InfoCard(title: String, text: String?, content: @Composable () -> U
     }
 }
 
-/** A plain field; [secret] hides it, [email] asks the keyboard for an address. */
+/**
+ * A plain field, as iOS's rounded-border one: compact, its label a placeholder
+ * that leaves when something is typed. [secret] hides it, [email] asks the
+ * keyboard for an address.
+ */
 @Composable
-internal fun Field(value: String, label: String, secret: Boolean = false, email: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) =
-    OutlinedTextField(
-        value, onChange, label = { Text(label) }, singleLine = true, modifier = modifier,
+internal fun Field(
+    value: String, label: String, secret: Boolean = false, email: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(),
+    /** The keyboard, when it is not an address's (a name, a sentence). */
+    keyboard: KeyboardOptions? = null, onDone: (() -> Unit)? = null, centered: Boolean = false, singleLine: Boolean = true,
+    onChange: (String) -> Unit,
+) {
+    val theme = LocalMauriceTheme.current
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.text.BasicTextField(
+        value, onChange, singleLine = singleLine, maxLines = if (singleLine) 1 else 4,
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = theme.ink, textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.ink),
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else if (email) KeyboardType.Email else KeyboardType.Uri, autoCorrectEnabled = false),
+        keyboardOptions = keyboard ?: KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else if (email) KeyboardType.Email else KeyboardType.Uri, autoCorrectEnabled = false),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone?.invoke() }),
+        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        decorationBox = { inner ->
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().clip(shape).background(theme.bg).border(if (focused) 1.dp else 0.5.dp, if (focused) theme.inkSoft else theme.ruleHard, shape).padding(horizontal = 10.dp, vertical = 9.dp),
+                // The field takes the box's width, so centred words are centred in it.
+                propagateMinConstraints = true,
+            ) {
+                if (value.isEmpty()) Text(
+                    label, fontSize = 15.sp, color = theme.inkMute, maxLines = 1,
+                    textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else null, modifier = if (centered) Modifier.fillMaxWidth() else Modifier,
+                )
+                inner()
+            }
+        },
     )
+}
 
 internal suspend fun <T> tryOr(onError: (Throwable) -> Unit, block: suspend () -> T): T? = try {
     block()
@@ -541,34 +570,29 @@ private fun EraseDialog(api: SettingsApi, scopeName: String, member: Member, onD
     var failure by remember { mutableStateOf<String?>(null) }
     val username = member.username.orEmpty()
     val ready = !busy && username.isNotEmpty() && confirm.trim() == username
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.padding(24.dp).widthIn(max = 440.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(theme.surface).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(L(if (scopeName == "account") "mydata.delete.title" else "mydata.erase.title"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
-            Text(L(if (scopeName == "account") "mydata.confirm.account" else "mydata.confirm.data"), fontSize = 12.5.sp, color = theme.inkSoft)
-            Text(L("mydata.confirm.type", username), fontSize = 11.5.sp, color = theme.inkSoft)
-            Field(confirm, username) { confirm = it }
-            Field(secret, L("mydata.confirm.secret"), secret = true) { secret = it }
-            failure?.let { Text(it, fontSize = 11.5.sp, color = BAD) }
-            Row {
-                TextButton(onClick = onDismiss) { Text(L("mydata.confirm.cancel"), color = theme.inkSoft) }
-                Spacer(Modifier.weight(1f))
-                TextButton(enabled = ready, onClick = {
-                    busy = true; failure = null
-                    scope.launch {
-                        val answer = tryOr({ e ->
-                            val code = (e as? ApiError)?.message.orEmpty()
-                            failure = if (strings.has("mydata.error.$code")) strings("mydata.error.$code") else code.ifEmpty { e.message ?: "?" }
-                        }) { api.erase(scopeName, confirm.trim(), secret) }
-                        busy = false
-                        if (answer != null) onDone(answer)
-                    }
-                }) {
-                    if (busy) { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp); Spacer(Modifier.width(6.dp)) }
-                    Text(L(if (scopeName == "account") "mydata.delete.button" else "mydata.erase.button"), color = if (ready) BAD else theme.inkMute)
+    SetSheet(onDismiss = { if (!busy) onDismiss() }, alignment = Alignment.Start, spacing = 14.dp) {
+        Text(L(if (scopeName == "account") "mydata.delete.title" else "mydata.erase.title"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
+        Text(L(if (scopeName == "account") "mydata.confirm.account" else "mydata.confirm.data"), fontSize = 12.5.sp, color = theme.inkSoft)
+        Text(L("mydata.confirm.type", username), fontSize = 11.5.sp, color = theme.inkSoft)
+        Field(confirm, username) { confirm = it }
+        Field(secret, L("mydata.confirm.secret"), secret = true) { secret = it }
+        failure?.let { Text(it, fontSize = 11.5.sp, color = BAD) }
+        Row {
+            TextButton(onClick = onDismiss) { Text(L("mydata.confirm.cancel"), color = theme.inkSoft) }
+            Spacer(Modifier.weight(1f))
+            TextButton(enabled = ready, onClick = {
+                busy = true; failure = null
+                scope.launch {
+                    val answer = tryOr({ e ->
+                        val code = (e as? ApiError)?.message.orEmpty()
+                        failure = if (strings.has("mydata.error.$code")) strings("mydata.error.$code") else code.ifEmpty { e.message ?: "?" }
+                    }) { api.erase(scopeName, confirm.trim(), secret) }
+                    busy = false
+                    if (answer != null) onDone(answer)
                 }
+            }) {
+                if (busy) { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp); Spacer(Modifier.width(6.dp)) }
+                Text(L(if (scopeName == "account") "mydata.delete.button" else "mydata.erase.button"), color = if (ready) BAD else theme.inkMute)
             }
         }
     }

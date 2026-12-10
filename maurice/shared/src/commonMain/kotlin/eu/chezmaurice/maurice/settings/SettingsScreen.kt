@@ -1,9 +1,12 @@
 package eu.chezmaurice.maurice.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import eu.chezmaurice.core.net.shownMessage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,11 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,7 +114,15 @@ fun SettingsScreen(session: Session, household: Household, member: Member, initi
                 (if (wide) Modifier.widthIn(max = 460.dp).heightIn(max = 760.dp).clip(RoundedCornerShape(20.dp)).border(0.5.dp, theme.rule, RoundedCornerShape(20.dp))
                 else Modifier).fillMaxSize().background(theme.surface),
             ) {
-                val current = pane
+                // The index and a pane slide past each other, as a pushed page does.
+                androidx.compose.animation.AnimatedContent(
+                    pane, modifier = Modifier.weight(1f),
+                    transitionSpec = {
+                        val dir = if (targetState != null) 1 else -1
+                        (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(220)) { it * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)))
+                            .togetherWith(androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(220)) { -it * dir } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(220)))
+                    },
+                ) { current -> Column(Modifier.fillMaxSize()) {
                 if (current == null) Root(session, household, member, onPane = { pane = it }, onClose = onClose)
                 else {
                     SetDetailHeader(title(current), back = L("settings.title"), onBack = { pane = null }, onClose = onClose)
@@ -150,6 +159,7 @@ fun SettingsScreen(session: Session, household: Household, member: Member, initi
                     }
                     Footer(session, household)
                 }
+                } }
             }
         }
     }
@@ -238,10 +248,10 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
                                 .onFailure { ownDeviceError = it.shownMessage() }.getOrNull()
                             if (code != null) { ownDeviceForBrowser = browser; ownDeviceCode = code }
                         }
-                        IndexRow("plus.circle", L("devices.add")) { addOwnDevice(browser = false) }
+                        IndexRow("plus.rectangle.on.rectangle", L("devices.add")) { addOwnDevice(browser = false) }
                         // The "Save to Carnet" extension: the same code, pasted as a link rather than scanned.
                         SetDivider()
-                        IndexRow("globe", L("browser.connect")) { addOwnDevice(browser = true) }
+                        IndexRow("safari", L("browser.connect")) { addOwnDevice(browser = true) }
                         if (!guestRefused) {
                             SetDivider()
                             IndexRow("person.badge.plus", L("guest_invite.title")) {
@@ -261,12 +271,12 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
                         SetDivider(); IndexRow("person.2", L("members.title")) { onPane(Pane.Members) }
                         // The household's model, and the ones offered beside it.
                         SetDivider(); IndexRow("cpu", L("models.title")) { onPane(Pane.Models) }
-                        SetDivider(); IndexRow("lock.fill", L("password.title")) { onPane(Pane.AdminPassword) }
+                        SetDivider(); IndexRow("lock", L("password.title")) { onPane(Pane.AdminPassword) }
                         // The admin's queue, where replies of Maurice's reported from private conversations land too.
-                        SetDivider(); IndexRow("exclamationmark.triangle.fill", L("report.ai.queue.open")) { onPane(Pane.Reports) }
+                        SetDivider(); IndexRow("flag", L("report.ai.queue.open")) { onPane(Pane.Reports) }
                     }
                 }
-                ownDeviceError?.let { SetCaption(it) }
+                ownDeviceError?.let { Text(it, fontSize = 11.5.sp, color = Color(0xFFC0392B)) }
             }
             SetCard {
                 IndexRow("globe", L("settings.locale.title"), LOCALES.firstOrNull { it.first == prefs.locale }?.second?.ifEmpty { null } ?: L("settings.locale.system")) { onPane(Pane.Language) }
@@ -282,7 +292,7 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
                     SetCard {
                         IndexRow("envelope", L("mail.title"), summary.mail) { onPane(Pane.Mail) }
                         SetDivider()
-                        IndexRow("person.crop.rectangle.stack", L("contacts.title"), summary.contacts) { onPane(Pane.Contacts) }
+                        IndexRow("person.crop.circle", L("contacts.title"), summary.contacts) { onPane(Pane.Contacts) }
                     }
                     SetCaption(L("mail.caption"))
                 }
@@ -292,7 +302,7 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
                     SetCaption(L("mytools.caption"))
                 }
                 SetGroup(L("settings.import.group")) {
-                    SetCard { IndexRow("tray.full", L("settings.import.title"), summary.import) { onPane(Pane.Import) } }
+                    SetCard { IndexRow("square.and.arrow.down", L("settings.import.title"), summary.import) { onPane(Pane.Import) } }
                     SetCaption(L("settings.import.caption"))
                 }
             }
@@ -300,7 +310,7 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
                 SetCard {
                     IndexRow("leaf", L("settings.garden.webtheme"), summary.webThemeLabel(prefs.webTheme)) { onPane(Pane.Garden) }
                     SetDivider()
-                    IndexRow("globe", L("settings.garden.open"), L("settings.garden.signedin"), trailing = { Text("↗", color = legible(LocalAccent.current, LocalMauriceTheme.current.isDark)) }) {
+                    IndexRow("arrow.up.forward.square", L("settings.garden.open"), L("settings.garden.signedin"), trailing = { Text("↗", color = legible(LocalAccent.current, LocalMauriceTheme.current.isDark)) }) {
                         scope.launch { session.signedInUrl(theme = prefs.webTheme)?.let(uri::openUri) }
                     }
                 }
@@ -314,7 +324,7 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
             LocalBudget.current?.let { store ->
                 val budget by store.state.collectAsState()
                 if (budget.isLimited) SetGroup(L("budget.group")) {
-                    SetCard { IndexRow("dial.medium", L("budget.title"), budgetValue(budget.left), trailing = { BudgetRing(budget.left, size = 18.dp) }) { onPane(Pane.Budget) } }
+                    SetCard { IndexRow("chart.pie", L("budget.title"), budgetValue(budget.left), trailing = { BudgetRing(budget.left, size = 18.dp) }) { onPane(Pane.Budget) } }
                 }
             }
             // The admin of a hosted household subscribes and tops up here, in the
@@ -337,7 +347,7 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
                 SetCaption(L("mydata.index_caption"))
             }
             SetGroup("Safety") {
-                SetCard { IndexRow("shield", "Report a concern / Safety") { onPane(Pane.Safety) } }
+                SetCard { IndexRow("exclamationmark.shield", "Report a concern / Safety") { onPane(Pane.Safety) } }
                 SetCaption("Report room content to the operator from a message's menu. To report this server, or for child-safety, use the options here.")
             }
         }
@@ -454,12 +464,13 @@ private fun Footer(session: Session, household: Household) {
     Column {
         SetDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(household.serverUrl, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, color = theme.inkMute, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(household.serverUrl, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, color = theme.inkMute, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             // "Sign out": this member only; forgetting the household is in "Change household".
-            androidx.compose.material3.TextButton(onClick = { scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { session.signOut() } }) {
-                Text(L("settings.disconnect"), fontSize = 14.sp, color = Color(0xFFC0392B))
-            }
+            Text(
+                L("settings.disconnect"), fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, color = Color(0xFFC0392B).copy(alpha = 0.8f),
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { session.signOut() } }.padding(vertical = 8.dp, horizontal = 4.dp),
+            )
         }
     }
 }

@@ -1,5 +1,9 @@
 package eu.chezmaurice.carnet.reading
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import eu.chezmaurice.carnet.ui.GridBackRow
+import eu.chezmaurice.carnet.ui.GlassFooter
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalStrings
 import androidx.compose.foundation.background
@@ -20,9 +24,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,12 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -196,9 +195,7 @@ fun BookScreen(nav: Navigator, bookId: Int, title: String, byline: String?) {
     fun removeOffline() { download?.cancel(); cache.remove(); offline = OfflineState.None }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-            GridIconButton(Icons.AutoMirrored.Filled.ArrowBack, L("carnet.back")) { nav.pop() }
-        }
+        GridBackRow { nav.pop() }
         when {
             loading -> GridLoading(Modifier.weight(1f))
             error != null && chapters.isEmpty() -> Box(Modifier.weight(1f)) { GridMessage(error!!) }
@@ -249,8 +246,8 @@ fun BookScreen(nav: Navigator, bookId: Int, title: String, byline: String?) {
                 }
             }
         }
-        if (chapters.isNotEmpty()) Column(
-            Modifier.fillMaxWidth().background(theme.surface).navigationBarsPadding().padding(horizontal = PAGE).padding(top = 12.dp, bottom = 8.dp),
+        if (chapters.isNotEmpty()) GlassFooter(Modifier.navigationBarsPadding()) { Column(
+            Modifier.fillMaxWidth().padding(horizontal = PAGE).padding(top = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -266,7 +263,7 @@ fun BookScreen(nav: Navigator, bookId: Int, title: String, byline: String?) {
                 GridIconButton(DomainGlyphs.of(if (paused) "pause.circle" else "bookmark"), L("carnet.book.reading"), on = paused, size = 44.dp) { readingDrawer = true }
                 GridIconButton(DomainGlyphs.of("ellipsis"), L("carnet.book.this_book"), size = 44.dp) { bookDrawer = true }
             }
-        }
+        } }
     }
 
     if (readingDrawer) GridSheet(onDismiss = { readingDrawer = false }) {
@@ -411,7 +408,7 @@ fun BookResume(nav: Navigator, bookId: Int, title: String, byline: String?) {
     val t = target
     if (t != null) BookReader(nav, bookId, title, byline, t.first, t.second, t.third)
     else Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { GridIconButton(Icons.AutoMirrored.Filled.ArrowBack, L("carnet.back")) { nav.pop() } }
+        GridBackRow { nav.pop() }
         error?.let { GridMessage(it) } ?: GridLoading()
     }
 }
@@ -429,7 +426,7 @@ fun HighlightsScreen(nav: Navigator, bookId: Int, title: String, byline: String?
         try { highlights = calibre.highlights(bookId) } catch (e: CancellationException) { throw e } catch (e: Throwable) { error = strings("carnet.highlights.load_failed", CalibreApi.error(e)) }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { GridIconButton(Icons.AutoMirrored.Filled.ArrowBack, L("carnet.back")) { nav.pop() } }
+        GridBackRow { nav.pop() }
         GridTitle(L("carnet.book.highlights"), highlights?.size?.toString())
         GridRule()
         val list = highlights

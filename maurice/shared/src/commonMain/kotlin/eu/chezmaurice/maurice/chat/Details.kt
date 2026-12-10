@@ -1,24 +1,28 @@
 package eu.chezmaurice.maurice.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
@@ -29,19 +33,14 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +48,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import eu.chezmaurice.core.chat.ChatController
 import eu.chezmaurice.core.chat.ChatState
 import eu.chezmaurice.core.chat.ConversationUsage
@@ -69,9 +66,10 @@ import eu.chezmaurice.maurice.domains.LocalDomains
 import kotlinx.coroutines.launch
 
 /**
- * The conversation's details — `ConversationDetailsSheet`: its title, who it
- * is with, the domain it is filed under (alone with Maurice), the people of a
- * room and whom to add, leaving the room.
+ * The conversation's details — `ConversationDetailsSheet`: Done, its title
+ * and Save in the head; then, in grouped rows, its title, who it is with, the
+ * domain it is filed under (alone with Maurice), the people of a room,
+ * leaving the room.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,56 +78,63 @@ fun DetailsSheet(state: ChatState, me: Member, serverUrl: String, controller: Ch
     val conversation = state.active ?: return
     val room = state.participants.size > 1
     var title by remember(conversation.id) { mutableStateOf(conversation.title.orEmpty()) }
-    var addable by remember { mutableStateOf<List<Member>?>(null) }
     val scope = rememberCoroutineScope()
     val rows = LocalDomains.current?.state?.collectAsState()?.value?.rows.orEmpty()
     val ownDomains = rows.filter { it.isDomainOf(me.id) }
+    // Only its creator may rename a conversation (the server says 404 to others).
+    val mine = conversation.userId == null || conversation.userId == me.id
+    val changed = mine && title.isNotBlank() && title.trim() != conversation.title.orEmpty()
+    fun save() { if (changed) { controller.rename(conversation.id, title.trim()); onDismiss() } }
 
-    // Fully open from the start: a half-open sheet stays under the keyboard.
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Section(L("chat.title_field"))
-            // Only its creator may rename a conversation (the server says 404 to others).
-            if (conversation.userId == null || conversation.userId == me.id) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val changed = title.isNotBlank() && title.trim() != conversation.title.orEmpty()
-                    OutlinedTextField(
-                        title, { title = it }, placeholder = { Text(L("chat.title_placeholder")) }, singleLine = true, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { if (changed) controller.rename(conversation.id, title.trim()) }),
-                    )
-                    TextButton(onClick = { controller.rename(conversation.id, title.trim()) }, enabled = changed) { Text(L("common.save"), color = if (changed) theme.ink else theme.inkMute) }
+    FormSheet(conversation.title ?: L("sidebar.new_conversation"), onDismiss, action = if (mine) L("common.save") else null, actionEnabled = changed, onAction = ::save) {
+        FormSection(L("chat.title_field")) {
+            row {
+                if (mine) FormField(title, L("chat.title_placeholder"), singleLine = true, onDone = ::save) { title = it }
+                else Text(conversation.title ?: L("sidebar.new_conversation"), fontSize = 16.sp, color = theme.ink, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
+            }
+        }
+
+        FormSection(L("chat.details")) {
+            row { InfoRow(L("chat.details.with"), rows.firstOrNull { it.id == conversation.mauriceId }?.name ?: L("details.everyday")) }
+            formatServerDate(conversation.createdAt)?.let { row { InfoRow(L("chat.details.created"), it) } }
+            formatServerDate(conversation.lastMessageAt ?: conversation.updatedAt)?.let { row { InfoRow(L("chat.details.last_message"), it) } }
+            row { InfoRow(L("chat.details.messages"), (conversation.messageCount ?: state.messages.size).toString()) }
+        }
+
+        // Filing: only alone with Maurice, and only among the member's own domains — one row, its choices in a menu.
+        if (!room && ownDomains.isNotEmpty()) {
+            val bound = ownDomains.firstOrNull { it.id == conversation.mauriceId }
+            FormSection(null, footer = if (conversation.mauriceBoundBy == "auto") L("chat.details.domain.auto") else null) {
+                row {
+                    var open by remember { mutableStateOf(false) }
+                    Box {
+                        Row(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(L("chat.details.domain"), fontSize = 15.sp, color = theme.ink, modifier = Modifier.weight(1f))
+                            Text(bound?.name ?: L("chat.details.domain.none"), fontSize = 15.sp, color = theme.inkSoft)
+                            Icon(eu.chezmaurice.ui.DomainGlyphs.of("chevron.right"), null, tint = theme.inkMute, modifier = Modifier.padding(start = 6.dp).size(12.dp).graphicsLayer { rotationZ = 90f })
+                        }
+                        DropdownMenu(open, { open = false }, containerColor = theme.surface) {
+                            @Composable fun item(name: String, id: String?) = DropdownMenuItem(
+                                text = { Text(name, color = theme.ink) },
+                                leadingIcon = { if (bound?.id == id) Icon(eu.chezmaurice.ui.DomainGlyphs.of("checkmark"), null, tint = theme.ink, modifier = Modifier.size(16.dp)) },
+                                onClick = { open = false; scope.launch { controller.setDomain(id) } },
+                            )
+                            item(L("chat.details.domain.none"), null)
+                            for (d in ownDomains) item(d.name, d.id)
+                        }
+                    }
                 }
-            } else {
-                Text(conversation.title ?: L("sidebar.new_conversation"), fontSize = 16.sp, color = theme.ink)
             }
+        }
 
-            Section(L("chat.details"))
-            val with = rows.firstOrNull { it.id == conversation.mauriceId }?.name ?: L("details.everyday")
-            InfoRow(L("chat.details.with"), with)
-            formatServerDate(conversation.createdAt)?.let { InfoRow(L("chat.details.created"), it) }
-            formatServerDate(conversation.lastMessageAt ?: conversation.updatedAt)?.let { InfoRow(L("chat.details.last_message"), it) }
-            InfoRow(L("chat.details.messages"), (conversation.messageCount ?: state.messages.size).toString())
+        // The same switch as the coin under each reply: the whole conversation's meter.
+        val showCost = LocalTurnCost.current?.on?.collectAsState()?.value == true
+        if (showCost) UsageSection(ConversationUsage.of(state.messages.filter { it.isAssistant }.map { it.usage }))
 
-            // Filing: only alone with Maurice, and only among the member's own domains.
-            if (!room && ownDomains.isNotEmpty()) {
-                Section(L("chat.details.domain"))
-                Choice(L("chat.details.domain.none"), selected = ownDomains.none { it.id == conversation.mauriceId }) { scope.launch { controller.setDomain(null) } }
-                for (d in ownDomains) Choice(d.name, selected = d.id == conversation.mauriceId) { scope.launch { controller.setDomain(d.id) } }
-                if (conversation.mauriceBoundBy == "auto") Text(L("chat.details.domain.auto"), fontSize = 12.sp, color = theme.inkMute)
-            }
-
-            // The same switch as the coin under each reply: the whole conversation's meter.
-            val showCost = LocalTurnCost.current?.on?.collectAsState()?.value == true
-            if (showCost) UsageSection(ConversationUsage.of(state.messages.filter { it.isAssistant }.map { it.usage }))
-
-            if (room) {
-                Section(L("chat.details.people"))
-                for (p in state.participants) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (room) {
+            FormSection(L("chat.details.people")) {
+                for (p in state.participants) row {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Avatar(p.displayName, p.avatarColor, absoluteUrl(serverUrl, p.avatarUrl), size = 28.dp)
                         Text(p.displayName, fontSize = 15.sp, color = theme.ink, modifier = Modifier.weight(1f))
                         // Anyone but you may be taken out (added by mistake, say) — by whoever
@@ -147,34 +152,85 @@ fun DetailsSheet(state: ChatState, me: Member, serverUrl: String, controller: Ch
                     }
                 }
             }
-            // Adding someone turns a conversation into a room.
-            TextButton(onClick = { scope.launch { addable = controller.addable() } }) { Text(L("details.add_member"), color = theme.ink) }
-            addable?.let { people ->
-                if (people.isEmpty()) Text(L("chat.everyone_here"), fontSize = 13.sp, color = theme.inkMute)
-                for (m in people) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-                            controller.addParticipant(m.id); addable = people - m
-                        }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Avatar(m.displayName, m.avatarColor, absoluteUrl(serverUrl, m.avatarUrl), size = 28.dp)
-                        Text(m.displayName, fontSize = 15.sp, color = theme.ink, modifier = Modifier.weight(1f))
-                        Text("+", fontSize = 18.sp, color = theme.inkSoft)
+            FormSection(null) {
+                row {
+                    val red = Color(0xFFC0392B)
+                    Row(Modifier.fillMaxWidth().clickable { controller.leave(); onDismiss() }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(eu.chezmaurice.ui.DomainGlyphs.of("rectangle.portrait.and.arrow.right"), null, tint = red, modifier = Modifier.size(18.dp))
+                        Text(L("chat.leave_room"), fontSize = 15.sp, color = red)
                     }
                 }
-            }
-            if (room) {
-                HorizontalDivider(color = theme.rule)
-                TextButton(onClick = { controller.leave(); onDismiss() }) { Text(L("chat.leave_room"), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
             }
         }
     }
 }
 
+/**
+ * A sheet laid out as an iOS form: its head — [dismiss] on the left, the
+ * title, the one [action] on the right — then grouped rows on the page's colour.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Section(title: String) {
-    Text(title.uppercase(), fontSize = 11.sp, letterSpacing = 0.6.sp, color = LocalMauriceTheme.current.inkMute, modifier = Modifier.padding(top = 8.dp))
+internal fun FormSheet(
+    title: String, onDismiss: () -> Unit, dismiss: String = L("common.done"), action: String? = null, actionEnabled: Boolean = true,
+    /** The action under way: a spinner in its place. */
+    busy: Boolean = false,
+    onAction: () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
+) {
+    val theme = LocalMauriceTheme.current
+    // Fully open from the start: a half-open sheet stays under the keyboard.
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.bg, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SheetHeader(title, onDone = onDismiss, doneLabel = dismiss) {
+            if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 14.dp).size(18.dp), color = theme.inkMute, strokeWidth = 2.dp)
+            else if (action != null) Text(
+                action, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (actionEnabled) theme.ink else theme.inkMute,
+                modifier = Modifier.clip(CircleShape).clickable(enabled = actionEnabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onAction).padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp), content = content,
+        )
+    }
+}
+
+/** Counts the rows of a [FormSection], for the hairline between two of them. */
+internal class FormRows { var count = 0 }
+
+@Composable
+internal inline fun FormRows.row(content: @Composable () -> Unit) {
+    if (count++ > 0) eu.chezmaurice.maurice.settings.SetDivider()
+    content()
+}
+
+/** A group of rows on one card, under its eyebrow and over its footnote. */
+@Composable
+internal fun FormSection(title: String?, footer: String? = null, content: @Composable FormRows.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (title != null) eu.chezmaurice.maurice.settings.SetKicker(title)
+        eu.chezmaurice.maurice.settings.SetCard { FormRows().content() }
+        if (footer != null) eu.chezmaurice.maurice.settings.SetCaption(footer)
+    }
+}
+
+/** A row's text field: no box of its own, the card is its ground. */
+@Composable
+internal fun FormField(
+    value: String, placeholder: String, singleLine: Boolean = false, onDone: (() -> Unit)? = null,
+    /** The keyboard, when it is not a sentence's (an address, a code). */
+    keyboard: KeyboardOptions? = null,
+    onChange: (String) -> Unit,
+) {
+    val theme = LocalMauriceTheme.current
+    androidx.compose.foundation.text.BasicTextField(
+        value, onChange, singleLine = singleLine, maxLines = if (singleLine) 1 else 5,
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = theme.ink),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.ink),
+        keyboardOptions = keyboard ?: KeyboardOptions(imeAction = if (onDone != null) ImeAction.Done else ImeAction.Default, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences),
+        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }, onGo = { onDone?.invoke() }),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, fontSize = 16.sp, color = theme.inkMute); inner() } },
+    )
 }
 
 /**
@@ -187,10 +243,11 @@ private fun UsageSection(u: ConversationUsage) {
     val theme = LocalMauriceTheme.current
     val language = LocalAppLanguage.current
     fun money(v: Double) = UsageFormat.money(v, language)
-    Section(L("chat.details.usage"))
+    FormSection(L("chat.details.usage")) {
+    @Composable fun InfoRow(label: String, value: String) = row { eu.chezmaurice.maurice.chat.InfoRow(label, value) }
     if (u.turns == 0) {
-        Text(L("chat.details.usage.empty"), fontSize = 13.sp, color = theme.inkMute)
-        return
+        Text(L("chat.details.usage.empty"), fontSize = 13.sp, color = theme.inkMute, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
+        return@FormSection
     }
     val cost = u.cost
     if (cost != null) {
@@ -214,23 +271,25 @@ private fun UsageSection(u: ConversationUsage) {
     for (share in u.models) {
         InfoRow(share.model, L("chat.details.usage.model_share", share.turns, share.cost?.let(::money) ?: L("chat.details.usage.unpriced")))
     }
+    }
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+internal fun InfoRow(label: String, value: String) {
     val theme = LocalMauriceTheme.current
-    Row(Modifier.fillMaxWidth()) {
-        Text(label, fontSize = 14.sp, color = theme.inkSoft, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 14.sp, color = theme.ink)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, fontSize = 15.sp, color = theme.ink, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 15.sp, color = theme.inkSoft, textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 
 @Composable
 private fun Choice(label: String, selected: Boolean, onSelect: () -> Unit) {
     val theme = LocalMauriceTheme.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onSelect), verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(selected, onSelect, colors = RadioButtonDefaults.colors(selectedColor = theme.ink, unselectedColor = theme.inkMute))
-        Text(label, fontSize = 15.sp, color = theme.ink)
+    // An inline picker's row: the one chosen carries the tick.
+    Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onSelect).semantics { this.selected = selected }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 15.sp, color = theme.ink, modifier = Modifier.weight(1f))
+        if (selected) Icon(eu.chezmaurice.ui.DomainGlyphs.of("checkmark"), null, tint = theme.ink, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -269,47 +328,38 @@ fun AiReplyReportDialog(messageId: String, controller: ChatController, onDismiss
     var note by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().imePadding().padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(theme.surface)
-                    .verticalScroll(rememberScrollState()).padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(L("report.ai.title"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
-                if (sent) {
-                    Text(L("report.ai.sent"), fontSize = 14.sp, color = theme.ink)
-                    SelectionContainer { Text(L("report.ai.publisher", PUBLISHER_CONTACT), fontSize = 12.5.sp, color = theme.inkSoft) }
-                    if (reason == "child_safety") {
-                        Text(L("report.ai.authority.header"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
-                        Text(L("report.ai.authority"), fontSize = 13.sp, color = theme.inkSoft)
-                        Text("NCMEC CyberTipline (US)", fontSize = 13.sp, color = theme.ink, modifier = Modifier.clickable { uri.openUri("https://report.cybertip.org") })
-                        Text("Child Focus (BE)", fontSize = 13.sp, color = theme.ink, modifier = Modifier.clickable { uri.openUri("https://www.stopchildporno.be") })
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDismiss) { Text(L("report.ai.done"), color = theme.ink) }
-                    }
-                } else {
-                    Text(L("report.ai.disclosure"), fontSize = 13.5.sp, color = theme.inkSoft)
-                    Text(L("report.ai.reason"), fontSize = 12.sp, color = theme.inkMute)
-                    for (r in AI_REASONS) Choice(L("report.ai.reason.$r"), reason == r) { reason = r }
-                    OutlinedTextField(note, { note = it }, label = { Text(L("report.ai.note")) }, placeholder = { Text(L("report.ai.note.placeholder")) }, maxLines = 4, modifier = Modifier.fillMaxWidth())
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDismiss) { Text(L("report.ai.cancel"), color = theme.inkSoft) }
-                        Spacer(Modifier.size(4.dp))
-                        TextButton(enabled = !sending, onClick = {
-                            sending = true
-                            scope.launch {
-                                sent = controller.report("ai_reply", messageId, reason, note.ifEmpty { null })
-                                sending = false
-                            }
-                        }) { Text(L("report.ai.send"), color = theme.ink) }
-                    }
-                }
+    FormSheet(
+        L("report.ai.title"), onDismiss, dismiss = if (sent) L("report.ai.done") else L("report.ai.cancel"),
+        action = if (sent) null else L("report.ai.send"), actionEnabled = !sending,
+        onAction = {
+            sending = true
+            scope.launch {
+                sent = controller.report("ai_reply", messageId, reason, note.ifEmpty { null })
+                sending = false
             }
+        },
+    ) {
+        if (sent) {
+            FormSection(null) {
+                row { Text(L("report.ai.sent"), fontSize = 15.sp, color = theme.ink, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) }
+                row { SelectionContainer { Text(L("report.ai.publisher", PUBLISHER_CONTACT), fontSize = 12.5.sp, color = theme.inkSoft, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) } }
+            }
+            if (reason == "child_safety") FormSection(L("report.ai.authority.header")) {
+                row { Text(L("report.ai.authority"), fontSize = 15.sp, color = theme.ink, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) }
+                row { LinkRow("NCMEC CyberTipline (US)") { uri.openUri("https://report.cybertip.org") } }
+                row { LinkRow("Child Focus (BE)") { uri.openUri("https://www.stopchildporno.be") } }
+            }
+        } else {
+            FormSection(null) { row { Text(L("report.ai.disclosure"), fontSize = 14.sp, color = theme.inkSoft, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) } }
+            FormSection(L("report.ai.reason")) { for (r in AI_REASONS) row { Choice(L("report.ai.reason.$r"), reason == r) { reason = r } } }
+            FormSection(L("report.ai.note")) { row { FormField(note, L("report.ai.note.placeholder")) { note = it } } }
         }
     }
 }
+
+@Composable
+private fun LinkRow(label: String, onClick: () -> Unit) =
+    Text(label, fontSize = 15.sp, color = LocalMauriceTheme.current.ink, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp))
 
 /**
  * Report a message of a shared room to the server's operator — `ReportSheet`.
@@ -325,43 +375,27 @@ fun ReportDialog(messageId: String, controller: ChatController, onDismiss: () ->
     var note by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().imePadding().padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(theme.surface)
-                    .verticalScroll(rememberScrollState()).padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(L("report.title"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
-                if (sent) {
-                    Text(L("report.sent"), fontSize = 14.sp, color = theme.ink)
-                    if (reason == "child_safety") {
-                        Text(L("report.authority_title"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
-                        Text(L("report.authority_body"), fontSize = 13.sp, color = theme.inkSoft)
-                        Text(L("report.authority_ncmec"), fontSize = 13.sp, color = theme.ink, modifier = Modifier.clickable { uri.openUri("https://report.cybertip.org/") })
-                        Text(L("report.authority_elsewhere"), fontSize = 12.sp, color = theme.inkMute)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDismiss) { Text(L("common.done"), color = theme.ink) }
-                    }
-                } else {
-                    Text(L("report.reason"), fontSize = 12.sp, color = theme.inkMute)
-                    for (r in REASONS) Choice(L("report.reason.$r"), reason == r) { reason = r }
-                    OutlinedTextField(note, { note = it }, label = { Text(L("report.note")) }, placeholder = { Text(L("report.note_placeholder")) }, maxLines = 4, modifier = Modifier.fillMaxWidth())
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDismiss) { Text(L("common.cancel"), color = theme.inkSoft) }
-                        Spacer(Modifier.size(4.dp))
-                        TextButton(enabled = !sending, onClick = {
-                            sending = true
-                            scope.launch {
-                                val ok = controller.report("message", messageId, reason, note.ifEmpty { null })
-                                sending = false
-                                if (ok) { if (reason == "child_safety") sent = true else onDismiss() }
-                            }
-                        }) { Text(L("report.submit"), color = theme.ink) }
-                    }
-                }
+    FormSheet(
+        L("report.title"), onDismiss, dismiss = if (sent) L("common.done") else L("common.cancel"),
+        action = if (sent) null else L("report.submit"), actionEnabled = !sending,
+        onAction = {
+            sending = true
+            scope.launch {
+                val ok = controller.report("message", messageId, reason, note.ifEmpty { null })
+                sending = false
+                if (ok) { if (reason == "child_safety") sent = true else onDismiss() }
             }
+        },
+    ) {
+        if (sent) {
+            FormSection(null) { row { Text(L("report.sent"), fontSize = 15.sp, color = theme.ink, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) } }
+            if (reason == "child_safety") FormSection(L("report.authority_title"), footer = L("report.authority_elsewhere")) {
+                row { Text(L("report.authority_body"), fontSize = 15.sp, color = theme.ink, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) }
+                row { LinkRow(L("report.authority_ncmec")) { uri.openUri("https://report.cybertip.org/") } }
+            }
+        } else {
+            FormSection(L("report.reason")) { for (r in REASONS) row { Choice(L("report.reason.$r"), reason == r) { reason = r } } }
+            FormSection(L("report.note")) { row { FormField(note, L("report.note_placeholder")) { note = it } } }
         }
     }
 }
@@ -380,14 +414,14 @@ fun AddParticipantSheet(state: ChatState, me: Member, serverUrl: String, control
     val others = state.participants.filter { it.memberId != me.id }
     val mayRemove = canRemoveOthers(state.participants, me.id, me.role == eu.chezmaurice.core.model.Role.Admin)
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SheetHeader(L("chat.participants_title"), onDone = onDismiss)
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(L("chat.participants_title"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
             // Who is here: anyone added by mistake can be taken out.
             if (others.isNotEmpty()) {
-                Section(L("chat.in_this_room"))
+                eu.chezmaurice.maurice.settings.SetKicker(L("chat.in_this_room"))
                 for (p in others) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Avatar(p.displayName, p.avatarColor, absoluteUrl(serverUrl, p.avatarUrl), size = 28.dp)
@@ -403,7 +437,7 @@ fun AddParticipantSheet(state: ChatState, me: Member, serverUrl: String, control
                     }
                 }
             }
-            Section(L("chat.add_to_room"))
+            eu.chezmaurice.maurice.settings.SetKicker(L("chat.add_to_room"))
             val people = addable
             if (people != null && people.isEmpty()) Text(L("chat.everyone_here"), fontSize = 14.sp, color = theme.inkMute)
             for (m in people.orEmpty()) {

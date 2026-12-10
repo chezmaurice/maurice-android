@@ -1,5 +1,7 @@
 package eu.chezmaurice.maurice.domains
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,22 +27,19 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
@@ -138,10 +137,7 @@ fun BriefSheet(domain: Domain, store: DomainStore, controller: ChatController, o
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(L("brief.title"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = theme.ink, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(L("common.done"), color = theme.ink) }
-            }
+            eu.chezmaurice.maurice.chat.SheetHeader(L("brief.title"), onDone = onDismiss)
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -171,15 +167,17 @@ fun BriefSheet(domain: Domain, store: DomainStore, controller: ChatController, o
                             MonoLine(if (b.byMember) "person" else "moon.stars", line)
                         } else Text(L("brief.none"), fontSize = 13.sp, color = theme.inkSoft)
 
-                        OutlinedTextField(
+                        // iOS's editor: the page's ground, a hairline that takes the accent while one writes.
+                        var editing by remember { mutableStateOf(false) }
+                        val box = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+                        androidx.compose.foundation.text.BasicTextField(
                             text, { text = it }, enabled = !busy,
-                            placeholder = { Text(L("brief.placeholder"), fontSize = 13.5.sp, color = theme.inkMute) },
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.5.sp, color = theme.ink),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = theme.bg, unfocusedContainerColor = theme.bg, disabledContainerColor = theme.bg,
-                                focusedBorderColor = accent, unfocusedBorderColor = theme.rule,
-                            ),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.ink),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp).then(androidx.compose.ui.Modifier.onFocusChanged { editing = it.isFocused })
+                                .clip(box).background(theme.bg).border(if (editing) 1.dp else 0.5.dp, if (editing) accent else theme.rule, box).padding(horizontal = 15.dp, vertical = 18.dp),
+                            decorationBox = { inner -> Box { if (text.isEmpty()) Text(L("brief.placeholder"), fontSize = 13.5.sp, color = theme.inkMute); inner() } },
                         )
                         notice?.let { Text(it, fontSize = 12.sp, color = theme.inkSoft) }
 

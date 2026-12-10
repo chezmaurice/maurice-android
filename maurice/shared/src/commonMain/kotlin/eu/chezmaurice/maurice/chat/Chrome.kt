@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import eu.chezmaurice.ui.LocalMauriceTheme
 
 // The app's chrome, as on iOS: no bar. Round controls and capsules set on the
@@ -51,4 +54,26 @@ fun RoundControl(
 @Composable
 fun ControlCapsule(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(modifier.height(CONTROL).control(), verticalAlignment = Alignment.CenterVertically, content = content)
+}
+
+/**
+ * The head of a sheet, as iOS's inline bar: its title in the middle, Done on
+ * the left in ink — or, on a page pushed inside the sheet, the way back.
+ */
+@Composable
+fun SheetHeader(title: String, onDone: () -> Unit, onBack: (() -> Unit)? = null, doneLabel: String = eu.chezmaurice.ui.L("common.done"), trailing: @Composable () -> Unit = {}) {
+    val theme = LocalMauriceTheme.current
+    Box(Modifier.fillMaxWidth().height(CONTROL).padding(horizontal = 8.dp)) {
+        if (onBack != null) Box(Modifier.align(Alignment.CenterStart).size(CONTROL).clip(CircleShape).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
+            Icon(eu.chezmaurice.ui.DomainGlyphs.of("chevron.left"), eu.chezmaurice.ui.L("common.cancel"), tint = theme.ink, modifier = Modifier.size(20.dp))
+        } else androidx.compose.material3.Text(
+            doneLabel, fontSize = 16.sp, color = theme.ink,
+            modifier = Modifier.align(Alignment.CenterStart).clip(CircleShape).clickable(role = Role.Button, onClick = onDone).padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+        androidx.compose.material3.Text(
+            title, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = theme.ink, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.Center).padding(horizontal = 76.dp),
+        )
+        Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
+    }
 }

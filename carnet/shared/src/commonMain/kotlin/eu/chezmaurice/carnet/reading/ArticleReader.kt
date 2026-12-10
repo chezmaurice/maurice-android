@@ -1,5 +1,9 @@
 package eu.chezmaurice.carnet.reading
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import eu.chezmaurice.carnet.ui.GlassBar
+import eu.chezmaurice.carnet.ui.GlassFooter
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalStrings
 import eu.chezmaurice.carnet.ui.highlightCount
@@ -14,17 +18,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -38,7 +38,6 @@ import eu.chezmaurice.carnet.ui.GridLoading
 import eu.chezmaurice.carnet.ui.GridMessage
 import eu.chezmaurice.carnet.ui.GridRule
 import eu.chezmaurice.carnet.ui.LocalApi
-import eu.chezmaurice.carnet.ui.PAGE
 import eu.chezmaurice.core.carnet.Article
 import eu.chezmaurice.core.carnet.CalibreApi
 import eu.chezmaurice.core.carnet.GardenApi
@@ -194,20 +193,17 @@ fun ArticleReader(nav: Navigator, slug: String, locale: String, shared: ShelfEnt
         }
         Row(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged { topHeight = it.height }.readerChrome(chromeHidden, top = true)
-                .background(theme.bg).statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
+                .background(theme.bg).statusBarsPadding().padding(horizontal = 12.dp).padding(top = 2.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GridIconButton(Icons.AutoMirrored.Filled.ArrowBack, L("carnet.back")) { saving?.cancel(); persist(); nav.pop() }
+            GlassBar { GridIconButton(eu.chezmaurice.ui.DomainGlyphs.of("chevron.left"), L("carnet.back")) { saving?.cancel(); persist(); nav.pop() } }
             Spacer(Modifier.weight(1f))
-            article?.let { a -> ReaderModeSwitch(summary, a.hasSummary, Modifier.widthIn(max = 230.dp).weight(3f)) { if (it != summary) { saving?.cancel(); persist(); summary = it } } }
+            article?.let { a -> GlassBar(Modifier.widthIn(max = 230.dp).weight(3f)) { ReaderModeSwitch(summary, a.hasSummary, Modifier.weight(1f)) { if (it != summary) { saving?.cancel(); persist(); summary = it } } } }
             Spacer(Modifier.weight(1f))
-            ReaderSizeButton { size = it }
+            GlassBar { ReaderSizeButton { size = it } }
         }
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bottomHeight = it.height }.readerChrome(chromeHidden, top = false)
-                .background(theme.surface).navigationBarsPadding().padding(horizontal = PAGE),
-        ) {
-            WritePanel(onNote = { noting = true }, onAsk = if (entry == null) null else ask)
+        GlassFooter(Modifier.align(Alignment.BottomCenter).onSizeChanged { bottomHeight = it.height }.readerChrome(chromeHidden, top = false).navigationBarsPadding()) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) { WritePanel(onNote = { noting = true }, onAsk = if (entry == null) null else ask) }
         }
         ReaderTalkOverlay(talk)
     }

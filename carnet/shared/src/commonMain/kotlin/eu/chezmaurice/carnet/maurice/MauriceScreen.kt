@@ -1,5 +1,8 @@
 package eu.chezmaurice.carnet.maurice
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import eu.chezmaurice.carnet.ui.GridBackRow
 import eu.chezmaurice.ui.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,11 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -40,14 +39,12 @@ import androidx.compose.ui.unit.sp
 import eu.chezmaurice.carnet.LocalChat
 import eu.chezmaurice.carnet.Navigator
 import eu.chezmaurice.carnet.Route
-import eu.chezmaurice.carnet.ui.GridIconButton
 import eu.chezmaurice.carnet.ui.GridLabel
 import eu.chezmaurice.carnet.ui.GridLoading
 import eu.chezmaurice.carnet.ui.GridRule
 import eu.chezmaurice.carnet.ui.GridTitle
 import eu.chezmaurice.carnet.ui.LocalApi
 import eu.chezmaurice.carnet.ui.PAGE
-import eu.chezmaurice.core.carnet.CalibreApi
 import eu.chezmaurice.core.model.Conversation
 import eu.chezmaurice.core.model.Domain
 import eu.chezmaurice.core.session.Session
@@ -95,7 +92,7 @@ fun MauriceScreen(nav: Navigator, openBrief: String? = null) {
     val companions = domainsState.companions
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { GridIconButton(Icons.AutoMirrored.Filled.ArrowBack, L("carnet.back")) { nav.pop() } }
+        GridBackRow { nav.pop() }
         PullToRefreshBox(refreshing, onRefresh = { refreshing = true; scope.launch { fetch(); refreshing = false } }, modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "title") { GridTitle("Maurice", L("carnet.maurice.kicker")) }

@@ -1,5 +1,7 @@
 package eu.chezmaurice.maurice.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import eu.chezmaurice.ui.accessibilityLabel
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -44,12 +46,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +58,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -199,10 +198,7 @@ fun SuggestionsDrawer(conversationId: String, controller: ChatController, server
     val kept = rows.filter { it.isKept && it.entry != held?.ref }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(L("suggest.title"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = theme.ink, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(L("common.done"), color = theme.ink) }
-            }
+            SheetHeader(L("suggest.title"), onDone = onDismiss)
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 if (held != null) Section(L("suggest.section_entry")) { HeldEntryRow(held, serverUrl) }
                 if (pending.isNotEmpty()) Section(L("suggest.section_pending")) {

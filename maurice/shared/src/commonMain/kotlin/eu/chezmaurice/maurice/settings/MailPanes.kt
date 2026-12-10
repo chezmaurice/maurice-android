@@ -1,5 +1,7 @@
 package eu.chezmaurice.maurice.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,13 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -22,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,11 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,8 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import eu.chezmaurice.core.model.formatServerDate
 import eu.chezmaurice.core.net.ApiError
 import eu.chezmaurice.core.session.Session
@@ -426,13 +422,15 @@ private fun MailboxPage(
     fun fail(e: Throwable) = failure(e, s, "mail.refused", "mail.unreachable").let { (a, b) -> error = a; detail = b }
     LaunchedEffect(scan?.running == true) { while (scan?.running == true) { delay(5_000); refresh() } }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(theme.surface).safeDrawingPadding().imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(account.address, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(L("common.done"), color = theme.ink) }
-            }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    // A sheet, as on iOS: Done on the left, the address in the middle.
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss, containerColor = theme.surface,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
+            eu.chezmaurice.maurice.chat.SheetHeader(account.address, onDone = onDismiss)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 MailState(current.state)
                 if (current.state == "error") current.lastError?.let { SelectionContainer { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = theme.inkMute) } }
                 box(scan, current)?.let { b ->
@@ -641,7 +639,7 @@ fun ContactsPane(session: Session) {
             for (a in list) SetCard {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AccentGlyph("person.crop.rectangle.stack")
+                        AccentGlyph("person.crop.circle")
                         Spacer(Modifier.width(11.dp))
                         Column {
                             Text(a.username, fontSize = 13.5.sp, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -651,16 +649,16 @@ fun ContactsPane(session: Session) {
                     if (a.state == "error") a.lastError?.let { SelectionContainer { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = theme.inkMute) } }
                     if (renewing == a.id) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Field(newPassword, L("mail.password"), secret = true, modifier = Modifier.weight(1f)) { newPassword = it }
-                        TextButton(enabled = !busy && newPassword.isNotBlank(), onClick = {
+                        SetButton(L("mail.save"), prominent = true, small = true, enabled = !busy && newPassword.isNotBlank()) {
                             busy = true; error = null
                             scope.launch { tryOr(::fail) { api.contactsPassword(a.id, newPassword) }?.let { replace(it); renewing = null }; newPassword = ""; busy = false }
-                        }) { Text(L("mail.save")) }
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionPill("arrow.clockwise", L("contacts.sync"), busy = busy) { busy = true; scope.launch { tryOr(::fail) { api.syncContacts(a.id) }?.let(::replace); busy = false } }
-                        ActionPill("key", L("mail.new_password"), enabled = !busy) { newPassword = ""; renewing = if (renewing == a.id) null else a.id }
+                        SetButton(L("contacts.sync"), small = true, busy = busy) { busy = true; scope.launch { tryOr(::fail) { api.syncContacts(a.id) }?.let(::replace); busy = false } }
+                        SetButton(L("mail.new_password"), small = true, enabled = !busy) { newPassword = ""; renewing = if (renewing == a.id) null else a.id }
                         Spacer(Modifier.weight(1f))
-                        ActionPill("trash", L("mail.remove"), destructive = true, enabled = !busy) { removing = a }
+                        SetButton(L("mail.remove"), small = true, destructive = true, enabled = !busy) { removing = a }
                     }
                 }
             }
