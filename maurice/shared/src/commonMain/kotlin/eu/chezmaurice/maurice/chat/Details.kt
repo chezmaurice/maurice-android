@@ -365,3 +365,57 @@ fun ReportDialog(messageId: String, controller: ChatController, onDismiss: () ->
         }
     }
 }
+
+/**
+ * Who is in the conversation, and whom to add — iOS `AddParticipantSheet`,
+ * behind the header's person-and-plus. Adding someone turns a conversation
+ * into a room.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddParticipantSheet(state: ChatState, me: Member, serverUrl: String, controller: ChatController, onDismiss: () -> Unit) {
+    val theme = LocalMauriceTheme.current
+    var addable by remember { mutableStateOf<List<Member>?>(null) }
+    LaunchedEffect(state.activeId) { addable = controller.addable() }
+    val others = state.participants.filter { it.memberId != me.id }
+    val mayRemove = canRemoveOthers(state.participants, me.id, me.role == eu.chezmaurice.core.model.Role.Admin)
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(L("chat.participants_title"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
+            // Who is here: anyone added by mistake can be taken out.
+            if (others.isNotEmpty()) {
+                Section(L("chat.in_this_room"))
+                for (p in others) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(p.displayName, p.avatarColor, absoluteUrl(serverUrl, p.avatarUrl), size = 28.dp)
+                        Text(p.displayName, fontSize = 15.sp, color = theme.ink, modifier = Modifier.weight(1f))
+                        if (mayRemove) {
+                            val label = L("chat.remove_participant")
+                            IconButton(onClick = { controller.removeParticipant(p.memberId) }, modifier = Modifier.size(30.dp).semantics { contentDescription = label }) {
+                                Box(Modifier.size(20.dp).clip(CircleShape).background(Color.Red.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(width = 10.dp, height = 2.dp).background(Color.White))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Section(L("chat.add_to_room"))
+            val people = addable
+            if (people != null && people.isEmpty()) Text(L("chat.everyone_here"), fontSize = 14.sp, color = theme.inkMute)
+            for (m in people.orEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { controller.addParticipant(m.id); onDismiss() }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Avatar(m.displayName, m.avatarColor, absoluteUrl(serverUrl, m.avatarUrl), size = 28.dp)
+                    Text(m.displayName, fontSize = 15.sp, color = theme.ink, modifier = Modifier.weight(1f))
+                    Text("+", fontSize = 18.sp, color = theme.inkMute)
+                }
+            }
+        }
+    }
+}

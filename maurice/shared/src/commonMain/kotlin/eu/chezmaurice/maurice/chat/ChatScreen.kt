@@ -141,6 +141,7 @@ import eu.chezmaurice.maurice.composer.ContextTray
 import eu.chezmaurice.maurice.composer.ConversationToolsSheet
 import eu.chezmaurice.maurice.composer.LocalComposer
 import eu.chezmaurice.ui.DomainGlyphs
+import eu.chezmaurice.ui.Avatar
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
@@ -161,6 +162,7 @@ fun ChatScreen(
     // Changes twice a turn; the text itself is read only by the reply row.
     val hasLive by controller.hasLive.collectAsState()
     var showDetails by remember { mutableStateOf(false) }
+    var showAdd by remember { mutableStateOf(false) }
     // Tapping a line about the room's table asks for the tray, which lives below the thread.
     var trayOpenRequest by remember(state.activeId) { mutableStateOf(0) }
     var showSuggestions by remember { mutableStateOf(false) }
@@ -224,9 +226,19 @@ fun ChatScreen(
             }
             state.active?.let { conversation ->
                 ControlCapsule {
+                    // A room: who is in it.
+                    if (state.participants.size > 1) Row(Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
+                        for (p in state.participants.take(3)) {
+                            Avatar(p.displayName, p.avatarColor, eu.chezmaurice.maurice.absoluteUrl(household.serverUrl, p.avatarUrl), size = 24.dp, modifier = Modifier.border(1.5.dp, theme.bg, CircleShape))
+                        }
+                    }
                     // What Carnet could keep from the exchange: never in a room, never for a guest.
                     if (state.participants.size <= 1 && member.role != eu.chezmaurice.core.model.Role.Guest) {
                         SuggestionsMark(conversation, drawerOpen = showSuggestions) { showSuggestions = true }
+                    }
+                    // Adding someone turns the conversation into a room. Not for a guest, who knows no one here to add.
+                    if (member.role != eu.chezmaurice.core.model.Role.Guest) Box(Modifier.size(CONTROL).clickable(role = androidx.compose.ui.semantics.Role.Button) { showAdd = true }, contentAlignment = Alignment.Center) {
+                        Icon(DomainGlyphs.of("person.badge.plus"), L("chat.add_someone_help"), tint = theme.inkSoft, modifier = Modifier.size(20.dp))
                     }
                     Box(Modifier.size(CONTROL).clickable(role = androidx.compose.ui.semantics.Role.Button) { showDetails = true }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.MoreVert, L("chat.details"), tint = theme.inkSoft, modifier = Modifier.size(20.dp))
@@ -235,6 +247,7 @@ fun ChatScreen(
             }
         }
         if (showDetails) DetailsSheet(state, member, household.serverUrl, controller) { showDetails = false }
+        if (showAdd) AddParticipantSheet(state, member, household.serverUrl, controller) { showAdd = false }
         state.activeId?.takeIf { showSuggestions }?.let { id ->
             // An entry opened in the Carnet section from the drawer: the drawer leaves with it.
             CompositionLocalProvider(eu.chezmaurice.maurice.sections.LocalEntryOpened provides { showSuggestions = false }) {
@@ -1089,7 +1102,7 @@ private fun Composer(
                 Box {
                     var menu by remember { mutableStateOf(false) }
                     // Whether there is an image to paste is read as the menu opens.
-                    IconButton(onClick = { clipboardHasImage = imageClipboard.hasImage(); menu = true }, enabled = !recording && !streaming, modifier = Modifier.size(40.dp)) {
+                    IconButton(onClick = { clipboardHasImage = imageClipboard.hasImage(); menu = true }, enabled = !recording && !streaming, modifier = Modifier.size(CONTROL).control()) {
                         Icon(Icons.Default.Add, L("composer.add"), tint = theme.inkSoft)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -1121,7 +1134,7 @@ private fun Composer(
                     }
                 }
                 // Once context is attached, the suitcase shows it and opens the tray.
-                if (hasContext) IconButton(onClick = onToggleTray, modifier = Modifier.size(40.dp)) {
+                if (hasContext) IconButton(onClick = onToggleTray, modifier = Modifier.size(34.dp).control()) {
                     Icon(DomainGlyphs.of("suitcase"), L("chat.review_context"), tint = if (trayOpen) legible(accent, theme.isDark) else theme.inkSoft, modifier = Modifier.size(20.dp))
                 }
                 modelPill()
@@ -1130,7 +1143,7 @@ private fun Composer(
                 else Spacer(Modifier.weight(1f))
                 if (canDictate || recording) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !transcribing) { if (recording) stopDictation() else askMic() },
+                        Modifier.size(CONTROL).control().clickable(enabled = !transcribing) { if (recording) stopDictation() else askMic() },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (transcribing) CircularProgressIndicator(Modifier.size(18.dp), color = theme.inkSoft, strokeWidth = 2.dp)
@@ -1140,7 +1153,7 @@ private fun Composer(
                 // ➤ on the member's colour, muted while there is nothing to send; ⏹ while Maurice answers.
                 val enabled = streaming || (canSend && mayAskMaurice)
                 Box(
-                    Modifier.size(40.dp).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).background(accent)
+                    Modifier.size(CONTROL).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).background(accent)
                         .clickable(enabled = enabled) { if (streaming) onStop() else send() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1150,7 +1163,7 @@ private fun Composer(
                 if (room) {
                     // 💬 — the room's default: filled in the member's colour once there is a draft.
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape)
+                        Modifier.size(CONTROL).clip(CircleShape)
                             .background(if (canSend) accent else Color.Transparent)
                             .clickable(enabled = canSend, onClick = ::post),
                         contentAlignment = Alignment.Center,
