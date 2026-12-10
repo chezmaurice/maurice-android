@@ -1,5 +1,8 @@
 package eu.chezmaurice.carnet.notes
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import eu.chezmaurice.carnet.ui.GridChromeRow
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalStrings
 import eu.chezmaurice.maurice.budget.monthName
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,11 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,11 +124,9 @@ fun NotesScreen(nav: Navigator) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            GridIconButton(Icons.AutoMirrored.Filled.ArrowBack, L("carnet.back")) { nav.pop() }
-            Spacer(Modifier.weight(1f))
+        GridChromeRow(trailing = {
             GridIconButton(Icons.Default.Search, L("carnet.search"), on = searching) { searching = !searching; if (!searching) query = "" }
-        }
+        }) { GridIconButton(eu.chezmaurice.ui.DomainGlyphs.of("chevron.left"), L("carnet.back")) { nav.pop() } }
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; scope.launch { fetch(); refreshing = false } }, modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "title") { GridTitle(L("carnet.shelf.notes"), if (loading) L("carnet.notes.kicker") else L("carnet.notes.kicker_count", visible.size)) }

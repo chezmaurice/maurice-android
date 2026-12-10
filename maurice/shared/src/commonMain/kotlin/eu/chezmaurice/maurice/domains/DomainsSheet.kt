@@ -1,5 +1,7 @@
 package eu.chezmaurice.maurice.domains
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import eu.chezmaurice.ui.accessibilityLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,20 +23,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -43,11 +40,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,13 +89,7 @@ fun DomainsSheet(store: DomainStore, controller: ChatController, me: Member, onO
     }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = theme.surface, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (page != null) {
-                    IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L("common.cancel"), tint = theme.ink) }
-                } else Spacer(Modifier.width(12.dp))
-                Text(L(if (page != null) "proposals.page.title" else "domains.title"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = theme.ink, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(L("common.done"), color = theme.ink) }
-            }
+            eu.chezmaurice.maurice.chat.SheetHeader(L(if (page != null) "proposals.page.title" else "domains.title"), onDone = onDismiss, onBack = if (page != null) ({ page = null }) else null)
             val current = page
             if (current != null) {
                 BackHandlerCompat { page = null }
@@ -326,8 +315,9 @@ private fun ProposalPage(proposal: DomainProposal, store: DomainStore, onDone: (
         when (mode) {
             Mode.View -> {
                 Text(proposalNumbers(proposal, strings, LocalAppLanguage.current), fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = theme.inkMute)
-                OutlinedTextField(name, { name = it }, label = { Text(L("proposals.name")) }, textStyle = wordmark(20.sp), singleLine = true, enabled = !working, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(summary, { summary = it }, label = { Text(L("proposals.summary")) }, minLines = 2, maxLines = 10, enabled = !working, modifier = Modifier.fillMaxWidth())
+                // Plain fields, as on iOS: the name in the serif, its summary under it.
+                PlainField(name, L("proposals.name"), wordmark(22.sp).copy(color = theme.ink), singleLine = true, enabled = !working) { name = it }
+                PlainField(summary, L("proposals.summary"), androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = theme.inkSoft), minLines = 2, maxLines = 10, enabled = !working) { summary = it }
                 proposal.splitHint?.takeIf { it.isNotBlank() }?.let {
                     Text(L("proposals.split_hint", it), fontSize = 12.sp, fontStyle = FontStyle.Italic, color = theme.inkMute)
                 }
@@ -335,16 +325,13 @@ private fun ProposalPage(proposal: DomainProposal, store: DomainStore, onDone: (
                     Text(L("proposals.seed"), fontSize = 13.sp, color = theme.inkSoft, modifier = Modifier.weight(1f))
                     Switch(seed, { seed = it }, enabled = !working, colors = SwitchDefaults.colors(checkedTrackColor = accent))
                 }
-                Button(
-                    onClick = { apply("adopt") }, enabled = !working, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                ) { Text(L("proposals.adopt"), fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+                eu.chezmaurice.maurice.settings.SetButton(L("proposals.adopt"), modifier = Modifier.fillMaxWidth(), prominent = true, enabled = !working) { apply("adopt") }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (renamed || resummarised) PillButton(null, L("common.save"), enabled = !working) { apply("keep") }
+                    if (renamed || resummarised) PillButton("checkmark", L("common.save"), enabled = !working) { apply("keep") }
                     if (others.isNotEmpty()) PillButton("arrow.triangle.merge", L("proposals.merge"), enabled = !working) { picked = emptySet(); mode = Mode.Merge }
                     val held = (detail?.conversationsList?.size ?: 0) + (detail?.mailList?.size ?: 0)
                     if (held > 1) PillButton("scissors", L("proposals.cut"), enabled = !working) { picked = emptySet(); partName = ""; mode = Mode.Cut }
-                    PillButton(null, L("proposals.dismiss"), tint = ERASE, enabled = !working) { apply("dismiss") }
+                    PillButton("xmark", L("proposals.dismiss"), tint = ERASE, enabled = !working) { apply("dismiss") }
                 }
                 Text(L("proposals.dismiss.hint"), fontSize = 11.sp, color = theme.inkMute)
                 Holdings(proposal, detail, strings, selectable = false, picked = picked, onToggle = ::toggle)
@@ -353,31 +340,28 @@ private fun ProposalPage(proposal: DomainProposal, store: DomainStore, onDone: (
                 Text(L("proposals.merge.explainer", proposal.name), fontSize = 13.sp, color = theme.inkSoft)
                 for (o in others) PickRow(o.name, proposalNumbers(o, strings, LocalAppLanguage.current), o.id in picked) { toggle(o.id) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PillButton(null, L("common.cancel")) { mode = Mode.View }
+                    PillButton("chevron.left", L("common.cancel")) { mode = Mode.View }
                     Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = { run { store.merge(listOf(proposal.id) + picked, if (renamed) newName else proposal.name) } },
-                        enabled = picked.isNotEmpty() && !working,
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                    ) { Text(L("proposals.merge")) }
+                    eu.chezmaurice.maurice.settings.SetButton(L("proposals.merge"), prominent = true, enabled = picked.isNotEmpty() && !working) {
+                        run { store.merge(listOf(proposal.id) + picked, if (renamed) newName else proposal.name) }
+                    }
                 }
             }
             Mode.Cut -> {
                 Text(L("proposals.cut.explainer"), fontSize = 13.sp, color = theme.inkSoft)
-                OutlinedTextField(partName, { partName = it }, label = { Text(L("proposals.cut.name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                PlainField(
+                    partName, L("proposals.cut.name"), androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = theme.ink), singleLine = true,
+                    modifier = Modifier.fillMaxWidth().border(0.5.dp, theme.ruleHard, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+                ) { partName = it }
                 Holdings(proposal, detail, strings, selectable = true, picked = picked, onToggle = ::toggle)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PillButton(null, L("common.cancel")) { mode = Mode.View }
+                    PillButton("chevron.left", L("common.cancel")) { mode = Mode.View }
                     Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = {
-                            val convs = detail?.conversationsList.orEmpty().map { it.id }.filter { it in picked }
-                            val mail = detail?.mailList.orEmpty().map { it.path }.filter { it in picked }
-                            run { store.split(proposal.id, partName.trim(), convs, mail) }
-                        },
-                        enabled = picked.isNotEmpty() && partName.isNotBlank() && !working,
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                    ) { Text(L("proposals.cut.confirm", picked.size)) }
+                    eu.chezmaurice.maurice.settings.SetButton(L("proposals.cut.confirm", picked.size), prominent = true, enabled = picked.isNotEmpty() && partName.isNotBlank() && !working) {
+                        val convs = detail?.conversationsList.orEmpty().map { it.id }.filter { it in picked }
+                        val mail = detail?.mailList.orEmpty().map { it.path }.filter { it in picked }
+                        run { store.split(proposal.id, partName.trim(), convs, mail) }
+                    }
                 }
             }
         }
@@ -432,4 +416,20 @@ private fun PickRow(title: String, sub: String, selected: Boolean, onToggle: () 
             if (sub.isNotEmpty()) Text(sub, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, color = theme.inkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** A field with no box of its own (`.textFieldStyle(.plain)`): its words, or what it asks for in grey. */
+@Composable
+private fun PlainField(
+    value: String, placeholder: String, style: androidx.compose.ui.text.TextStyle, singleLine: Boolean = false, minLines: Int = 1, maxLines: Int = 1,
+    enabled: Boolean = true, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit,
+) {
+    val theme = LocalMauriceTheme.current
+    androidx.compose.foundation.text.BasicTextField(
+        value, onChange, enabled = enabled, singleLine = singleLine, minLines = if (singleLine) 1 else minLines, maxLines = if (singleLine) 1 else maxLines,
+        textStyle = style, cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.ink),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences),
+        modifier = modifier,
+        decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, style = style.copy(color = theme.inkMute)); inner() } },
+    )
 }

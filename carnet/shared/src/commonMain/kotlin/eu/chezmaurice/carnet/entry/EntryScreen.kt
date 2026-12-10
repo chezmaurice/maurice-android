@@ -1,5 +1,10 @@
 package eu.chezmaurice.carnet.entry
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import eu.chezmaurice.carnet.ui.GridChromeRow
+import eu.chezmaurice.carnet.ui.GlassFooter
+import androidx.compose.foundation.layout.RowScope
 import eu.chezmaurice.ui.L
 import eu.chezmaurice.ui.LocalStrings
 import eu.chezmaurice.ui.Strings
@@ -28,9 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -41,11 +43,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -221,18 +221,15 @@ fun EntryScreen(session: Session, nav: Navigator, initial: ShelfEntry, asFiche: 
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // The chrome: back; sharing; more.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            GridIconButton(Icons.AutoMirrored.Filled.ArrowBack, L("carnet.back")) { nav.pop() }
-            Spacer(Modifier.weight(1f))
+        val actions: @Composable RowScope.() -> Unit = {
             if (entry.isShared) Box(Modifier.clip(CircleShape).clickable { sharing = true }.accessibilityLabel(L("entry.share.shared_with", entry.people.joinToString(", ") { it.displayName })).padding(6.dp)) { AvatarStack(entry.people.take(3), api.baseUrl, 26.dp) }
             // A thought toward another entry (a résonance), from a book or an article being read.
-            resonanceSource?.let { Spacer(Modifier.width(8.dp)); GridIconButton(DomainGlyphs.of("leaf"), L("resonance.title")) { resonating = true } }
-            if (!entry.isForeign && !entry.isLibraryOnly) { Spacer(Modifier.width(8.dp)); GridIconButton(DomainGlyphs.of("person.badge.plus"), L("entry.share.button")) { sharing = true } }
+            resonanceSource?.let { GridIconButton(DomainGlyphs.of("leaf"), L("resonance.title")) { resonating = true } }
+            if (!entry.isForeign && !entry.isLibraryOnly) { GridIconButton(DomainGlyphs.of("person.badge.plus"), L("entry.share.button")) { sharing = true } }
             // The card — the shared face, when it is the one shown and says something — through the system's share sheet.
             val card = detail?.shared
-            if (!articlePage && face == Face.Shared && cardCanBeShared(card, hasSite = !guest && (nav.site != null || nav.username.isEmpty() /* not known yet: as if it had one */))) { Spacer(Modifier.width(8.dp)); ShareCardButton(entry, card!!) }
+            if (!articlePage && face == Face.Shared && cardCanBeShared(card, hasSite = !guest && (nav.site != null || nav.username.isEmpty() /* not known yet: as if it had one */))) { ShareCardButton(entry, card!!) }
             if (!entry.isForeign) {
-                Spacer(Modifier.width(8.dp))
                 MoreMenu(session, nav, entry, detail, face, working, onUnpublish = { confirmUnpublish = true }, onLinkBook = { linkingBook = true }, onRefresh = {
                     working = true; writeError = null
                     scope.launch {
@@ -242,6 +239,9 @@ fun EntryScreen(session: Session, nav: Navigator, initial: ShelfEntry, asFiche: 
                     }
                 })
             }
+        }
+        GridChromeRow(trailing = actions.takeIf { entry.isShared || resonanceSource != null || !entry.isForeign }) {
+            GridIconButton(eu.chezmaurice.ui.DomainGlyphs.of("chevron.left"), L("carnet.back")) { nav.pop() }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Identity(entry)
@@ -261,11 +261,11 @@ fun EntryScreen(session: Session, nav: Navigator, initial: ShelfEntry, asFiche: 
             if (!asFiche) PutAway(entry, working, onArchive = { on -> putAway { garden.setArchived(entry, on) } }, onDelete = { confirmDelete = true })
         }
         // The footer: write on the face on show.
-        Box(Modifier.fillMaxWidth().background(theme.surface).navigationBarsPadding().padding(horizontal = 16.dp)) {
+        GlassFooter(Modifier.navigationBarsPadding()) { Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
             if (articlePage || face == Face.Mine) WritePanel(onNote = { composing = true }, onAsk = if (entry.isLibraryOnly || entry.isForeign) null else ask)
             else SharedPanel(entry, detail, deploy, lastPublish, landed, working, writeError, hasSite = !guest && nav.site != null,
                 onEdit = { editing = true }, onPublish = { confirmPublish = true }, onUnpublish = { confirmUnpublish = true }, onOpen = { uri.openUri(it) })
-        }
+        } }
     }
 
     if (composing) NoteSheet(entry.title, offersPage = entry.source == null, onDismiss = { composing = false }) { text, quote, page ->
@@ -614,7 +614,7 @@ private fun MoreMenu(session: Session, nav: Navigator, entry: ShelfEntry, detail
     val web = if (guest) null else (if (face == Face.Mine) detail?.mine?.webPath else detail?.shared?.webPath) ?: detail?.shared?.webPath ?: detail?.mine?.webPath
     Box {
         if (working) Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = theme.inkMute) }
-        else GridIconButton(Icons.Default.MoreVert, L("entry.menu.more"), enabled = !entry.isLibraryOnly) { open = true }
+        else GridIconButton(eu.chezmaurice.ui.DomainGlyphs.of("ellipsis"), L("entry.menu.more"), enabled = !entry.isLibraryOnly) { open = true }
         DropdownMenu(open, { open = false }, containerColor = theme.surface) {
             // Whichever face is up: a published entry can be taken off from either.
             if (detail?.shared?.published == true && nav.site != null && !guest) DropdownMenuItem(text = { Text(L("entry.menu.unpublish")) }, onClick = { open = false; onUnpublish() })

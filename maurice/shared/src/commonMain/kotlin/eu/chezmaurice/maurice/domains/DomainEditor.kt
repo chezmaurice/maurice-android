@@ -1,5 +1,7 @@
 package eu.chezmaurice.maurice.domains
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import eu.chezmaurice.ui.accessibilityLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,8 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,11 +39,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -157,7 +155,7 @@ fun DomainEditor(initial: Domain, store: DomainStore, controller: ChatController
         BackHandlerCompat(onBack)
         Column(Modifier.fillMaxSize().background(theme.surface).statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L("common.cancel"), tint = theme.ink) }
+                IconButton(onClick = onBack) { Icon(eu.chezmaurice.ui.DomainGlyphs.of("chevron.left"), L("common.cancel"), tint = theme.ink) }
                 Column(Modifier.weight(1f)) {
                     Text(L(if (isEdit) "persona.header.edit" else "persona.header.new"), fontFamily = FontFamily.Monospace, fontSize = 9.sp, letterSpacing = 0.8.sp, color = theme.inkMute)
                     Text(draft.name.ifEmpty { L("persona.header.untitled") }, style = wordmark(18.sp), color = if (draft.name.isEmpty()) theme.inkMute else theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)

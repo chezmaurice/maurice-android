@@ -1,5 +1,7 @@
 package eu.chezmaurice.maurice.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,11 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -185,29 +185,29 @@ fun ToolsPane(session: Session) {
                     }
                     if (renewing == server.id) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Field(newToken, L("mytools.token"), secret = true, modifier = Modifier.weight(1f)) { newToken = it }
-                        TextButton(enabled = !busy && newToken.isNotBlank(), onClick = {
+                        SetButton(L("mail.save"), prominent = true, small = true, enabled = !busy && newToken.isNotBlank()) {
                             busy = true; error = null; detail = null
                             scope.launch {
                                 tryOr(::show) { api.setToken(server.id, newToken.trim()) }?.let { replace(it); renewing = null; newToken = "" }
                                 busy = false
                             }
-                        }) { Text(L("mail.save")) }
+                        }
                     }
                     // Wraps on a narrow phone: five actions do not hold on one line.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionPill("checklist", L(if (server.id in open) "mytools.hide" else "mytools.show"), enabled = server.tools.isNotEmpty()) {
+                        SetButton(L(if (server.id in open) "mytools.hide" else "mytools.show"), small = true, enabled = server.tools.isNotEmpty()) {
                             open = if (server.id in open) open - server.id else open + server.id
                         }
-                        ActionPill("arrow.clockwise", L("contacts.sync"), busy = busy) {
+                        SetButton(L("contacts.sync"), small = true, busy = busy) {
                             busy = true; error = null; detail = null
                             scope.launch { tryOr(::show) { api.refresh(server.id) }?.let(::replace); busy = false }
                         }
-                        if (server.signsIn) ActionPill("link", L("mytools.signin.again"), enabled = !busy && signingIn == null) {
+                        if (server.signsIn) SetButton(L("mytools.signin.again"), small = true, enabled = !busy && signingIn == null) {
                             signIn(server, { api.signInAgain(server.id) }) { list -> list.any { it.id == server.id && it.state == "ok" } }
-                        } else ActionPill("key", L("mytools.new_token"), enabled = !busy) {
+                        } else SetButton(L("mytools.new_token"), small = true, enabled = !busy) {
                             newToken = ""; renewing = if (renewing == server.id) null else server.id
                         }
-                        ActionPill("trash", L("mail.remove"), destructive = true, enabled = !busy) { removing = server }
+                        SetButton(L("mail.remove"), small = true, destructive = true, enabled = !busy) { removing = server }
                     }
                 }
             }

@@ -23,6 +23,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -116,10 +120,61 @@ fun GridButton(title: String, symbol: String? = null, primary: Boolean = false, 
     }
 }
 
-/** A round glyph button; [on] fills it with ink. */
+/** True inside a [GlassBar] or a [GlassFooter]: the controls there are bare glyphs, the capsule around them being the chrome (iOS `glassChrome`). */
+val LocalGlassChrome = compositionLocalOf { false }
+
+/** A group of controls sharing one capsule (iOS `GlassBar`): the surface under a hairline. */
+@Composable
+fun GlassBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val theme = LocalMauriceTheme.current
+    CompositionLocalProvider(LocalGlassChrome provides true) {
+        Row(
+            modifier.heightIn(min = 44.dp).clip(CircleShape).background(theme.surface).border(0.5.dp, theme.ruleHard, CircleShape).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), content = content,
+        )
+    }
+}
+
+/**
+ * The row at the head of a screen (iOS `GridChromeRow`): a leading group —
+ * the way back, or the menu — and the actions, each in its own capsule.
+ * [trailing] is null when there is no action: an empty capsule would still draw.
+ */
+@Composable
+fun GridChromeRow(modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null, leading: @Composable RowScope.() -> Unit) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlassBar(content = leading)
+        Spacer(Modifier.weight(1f))
+        if (trailing != null) GlassBar(content = trailing)
+    }
+}
+
+/** The way back, alone in its capsule. */
+@Composable
+fun GridBackRow(modifier: Modifier = Modifier, onBack: () -> Unit) =
+    GridChromeRow(modifier) { GridIconButton(DomainGlyphs.of("chevron.left"), L("carnet.back"), onClick = onBack) }
+
+/** A panel at the foot of a screen, inset from its edges (iOS `glassFooter`); the controls inside are bare. */
+@Composable
+fun GlassFooter(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val theme = LocalMauriceTheme.current
+    val shape = RoundedCornerShape(30.dp)
+    CompositionLocalProvider(LocalGlassChrome provides true) {
+        Box(modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp).fillMaxWidth().clip(shape).background(theme.surface).border(0.5.dp, theme.ruleHard, shape).padding(horizontal = 6.dp)) { content() }
+    }
+}
+
+/** A round glyph button; [on] fills it with ink. Inside a capsule or a panel of the chrome, a bare glyph. */
 @Composable
 fun GridIconButton(icon: ImageVector, description: String?, on: Boolean = false, size: Dp = 40.dp, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val theme = LocalMauriceTheme.current
+    if (LocalGlassChrome.current) {
+        Box(modifier.size(size).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+            if (on) Box(Modifier.fillMaxSize().padding(4.dp).clip(CircleShape).background(theme.ink))
+            Icon(icon, description, tint = if (on) theme.bg else theme.ink, modifier = Modifier.size(size * 0.46f))
+        }
+        return
+    }
     Box(
         modifier.size(size).clip(CircleShape).background(if (on) theme.ink else theme.surface).border(0.5.dp, if (on) theme.ink else theme.ruleHard, CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
