@@ -5,6 +5,9 @@ import eu.chezmaurice.ui.accessibilityHidden
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,8 +94,8 @@ fun ConversationList(
     onSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenGarden: (String) -> Unit = {},
-    /** The app's sections at the foot of the list: on a phone, where the list is the home screen. */
-    sectionBar: Boolean = false,
+    /** On a touch screen a row's menu is a long press; with a pointer it keeps its ⋯. */
+    touch: Boolean = true,
 ) {
     val theme = LocalMauriceTheme.current
     val listState = rememberLazyListState()
@@ -107,79 +110,74 @@ fun ConversationList(
     val domains = domainStore?.state?.collectAsState()?.value ?: DomainsState()
     val nav = LocalDomainsNav.current
 
-    Column(modifier.background(theme.surfaceAlt).statusBarsPadding()) {
-        // The household and who is here.
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            BoaterHat(size = 20.dp, color = hexColor(household.color, theme.ink))
-            Spacer(Modifier.width(10.dp))
-            Text(household.name, style = wordmark(18.sp), color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            // The member's domains and companions; a badge for proposals not yet seen.
-            // Not when the app holds Carnet: they are in its menu (iOS, 7 December 2026).
-            if (domainStore != null && !eu.chezmaurice.maurice.sections.AppSections.holdsCarnet) Box {
-                // The badge's count is said with the button, as iOS's accessibilityValue.
-                val badge = if (domains.unseen > 0) L("proposals.badge", domains.unseen) else null
-                IconButton(onClick = nav::openList, modifier = Modifier.semantics { badge?.let { stateDescription = it } }) { Icon(DomainGlyphs.of("books.vertical"), L("domains.title"), tint = theme.inkSoft, modifier = Modifier.size(22.dp)) }
-                if (domains.unseen > 0) {
-                    Text(
-                        domains.unseen.toString(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color.White,
-                        modifier = Modifier.align(Alignment.TopEnd).accessibilityHidden().padding(top = 4.dp, end = 2.dp).clip(CircleShape).background(LocalAccent.current).padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
-            }
-            IconButton(onClick = onNew) { Icon(Icons.Default.Add, contentDescription = L("sidebar.new_conversation"), tint = theme.ink) }
-        }
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onOpenSettings).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Avatar(member.displayName, member.avatarColor, absoluteUrl(household.serverUrl, member.avatarUrl), size = 28.dp)
-            Spacer(Modifier.width(10.dp))
-            Text(member.displayName, color = theme.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+    Column(modifier.background(theme.surfaceAlt).statusBarsPadding().imePadding()) {
+        // The wordmark alone: who is here and the way to Settings are at the foot (iOS SidebarView).
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 14.dp).height(CONTROL), verticalAlignment = Alignment.CenterVertically) {
+            BoaterHat(size = 22.dp, color = theme.ink)
+            Spacer(Modifier.width(7.dp))
+            Text("Chez Maurice", style = wordmark(20.sp), color = theme.ink, maxLines = 1, modifier = Modifier.weight(1f))
             // What is left of the household's budget, shown only when it holds one; a tap opens Settings → Budget.
             eu.chezmaurice.maurice.budget.LocalBudget.current?.let { store ->
                 val budget by store.state.collectAsState()
                 if (budget.isLimited) {
                     val open = eu.chezmaurice.maurice.budget.LocalOpenBudget.current
                     val label = budget.leftPercent?.let { L("budget.value.left", it) } ?: L("budget.value.unlimited")
-                    Box(Modifier.clip(CircleShape).clickable(onClick = open).accessibilityLabel(label).padding(6.dp)) {
-                        eu.chezmaurice.maurice.budget.BudgetRing(budget.left, size = 18.dp)
+                    Box(Modifier.size(CONTROL).control().clickable(onClick = open).accessibilityLabel(label), contentAlignment = Alignment.Center) {
+                        eu.chezmaurice.maurice.budget.BudgetRing(budget.left, size = 22.dp)
                     }
-                    Spacer(Modifier.width(6.dp))
                 }
             }
-            Box {
-                Icon(DomainGlyphs.of("gearshape"), L("settings.title"), tint = theme.inkMute, modifier = Modifier.size(18.dp))
+            // The member's domains and companions; a badge for proposals not yet seen.
+            // Not when the app holds Carnet: they are in its menu (iOS, 7 December 2026).
+            if (domainStore != null && !eu.chezmaurice.maurice.sections.AppSections.holdsCarnet) Box(Modifier.padding(start = 8.dp)) {
+                // The badge's count is said with the button, as iOS's accessibilityValue.
+                val badge = if (domains.unseen > 0) L("proposals.badge", domains.unseen) else null
+                RoundControl(DomainGlyphs.of("books.vertical"), L("domains.title"), Modifier.semantics { badge?.let { stateDescription = it } }, onClick = nav::openList)
+                if (domains.unseen > 0) {
+                    Text(
+                        domains.unseen.toString(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.align(Alignment.TopEnd).accessibilityHidden().offset(x = 5.dp, y = (-5).dp).clip(CircleShape).background(LocalAccent.current).padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
+            }
+        }
+        if (state.searchResults != null || state.searching) SearchResults(state, onOpen, Modifier.weight(1f))
+        else {
+            // Your notes, then the ones kept with others.
+            LocalGardens.current?.let { GardensSection(it, onOpenGarden) }
+            Text(
+                L("sidebar.conversations_header", member.displayName.uppercase()),
+                fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.8.sp, color = theme.inkMute,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
+            )
+            LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp)) {
+                items(state.conversations, key = { it.id }) { conversation ->
+                    ConversationRow(conversation, domains.row(conversation.mauriceId), selected = conversation.id == state.activeId, touch = touch, onOpen = { onOpen(conversation.id) }, onDelete = { onDelete(conversation.id) })
+                }
+            }
+        }
+        // Three controls under the list: the member (who is here, and the way to
+        // Settings), the search, a new conversation.
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(CONTROL).control().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenSettings).accessibilityLabel(L("settings.title")), contentAlignment = Alignment.Center) {
+                Avatar(member.displayName, member.avatarColor, absoluteUrl(household.serverUrl, member.avatarUrl), size = 34.dp)
                 // An unread line in the register of interventions (Settings → My data).
-                eu.chezmaurice.maurice.settings.InterventionDot(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp))
+                eu.chezmaurice.maurice.settings.InterventionDot(Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 2.dp))
             }
+            SearchField(state.searchQuery, onSearch, Modifier.weight(1f))
+            Box(
+                Modifier.size(CONTROL).clip(CircleShape).background(theme.ink).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onNew),
+                contentAlignment = Alignment.Center,
+            ) { Icon(DomainGlyphs.of("square.and.pencil"), L("sidebar.new_conversation"), tint = theme.bg, modifier = Modifier.size(20.dp)) }
         }
-        SearchField(state.searchQuery, onSearch)
-        if (state.searchResults != null || state.searching) {
-            SearchResults(state, onOpen, Modifier.weight(1f))
-            return@Column
-        }
-        val foot = sectionBar && eu.chezmaurice.maurice.sections.AppSections.holdsCarnet
-        // Your notes, then the ones kept with others.
-        LocalGardens.current?.let { GardensSection(it, onOpenGarden) }
-        Text(
-            L("sidebar.conversations_header", member.displayName.uppercase()),
-            fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.8.sp, color = theme.inkMute,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
-        )
-        LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-            items(state.conversations, key = { it.id }) { conversation ->
-                ConversationRow(conversation, domains.row(conversation.mauriceId), selected = conversation.id == state.activeId, onOpen = { onOpen(conversation.id) }, onDelete = { onDelete(conversation.id) })
-            }
-        }
-        if (foot) eu.chezmaurice.maurice.sections.SectionBar(
-            proposals = domains.unseen, dot = LocalAccent.current,
-            modifier = Modifier.navigationBarsPadding().padding(bottom = 8.dp),
-        )
     }
 }
 
 @Composable
-private fun ConversationRow(conversation: Conversation, domain: Domain?, selected: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun ConversationRow(conversation: Conversation, domain: Domain?, selected: Boolean, touch: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
     val theme = LocalMauriceTheme.current
     var menu by remember { mutableStateOf(false) }
     Box {
@@ -188,8 +186,8 @@ private fun ConversationRow(conversation: Conversation, domain: Domain?, selecte
                 .padding(horizontal = 8.dp, vertical = 1.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (selected) theme.rule else theme.surfaceAlt)
-                .clickable(onClick = onOpen)
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .combinedClickable(onClick = onOpen, onLongClick = { menu = true })
+                .padding(horizontal = 10.dp, vertical = if (touch) 12.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -202,7 +200,7 @@ private fun ConversationRow(conversation: Conversation, domain: Domain?, selecte
                 fontWeight = if (conversation.unread == true) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { menu = true }, modifier = Modifier.size(24.dp)) {
+            if (!touch) IconButton(onClick = { menu = true }, modifier = Modifier.size(24.dp)) {
                 Text("⋯", color = theme.inkMute)
             }
         }
@@ -217,11 +215,10 @@ private fun ConversationRow(conversation: Conversation, domain: Domain?, selecte
 }
 
 @Composable
-private fun SearchField(query: String, onSearch: (String) -> Unit) {
+private fun SearchField(query: String, onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
     val theme = LocalMauriceTheme.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(10.dp)).background(theme.rule).padding(horizontal = 10.dp),
+        modifier.height(CONTROL).control().padding(start = 12.dp, end = if (query.isEmpty()) 12.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.Search, null, tint = theme.inkMute, modifier = Modifier.size(16.dp))
@@ -233,14 +230,14 @@ private fun SearchField(query: String, onSearch: (String) -> Unit) {
             textStyle = TextStyle(color = theme.ink, fontSize = 14.sp),
             cursorBrush = SolidColor(theme.ink),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.weight(1f).padding(vertical = 9.dp),
+            modifier = Modifier.weight(1f),
             decorationBox = { inner ->
                 if (query.isEmpty()) Text(L("sidebar.search_placeholder"), color = theme.inkMute, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 inner()
             },
         )
         if (query.isNotEmpty()) {
-            IconButton(onClick = { onSearch("") }, modifier = Modifier.size(24.dp)) {
+            IconButton(onClick = { onSearch("") }, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.Close, L("sidebar.search_clear"), tint = theme.inkMute, modifier = Modifier.size(14.dp))
             }
         }

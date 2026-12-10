@@ -1,6 +1,18 @@
 package eu.chezmaurice.maurice.chat
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -101,8 +113,8 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
     LaunchedEffect(composer, state.activeId, bound?.id, bound?.count, bound?.weight) {
         composer.bind(state.activeId, lockedName = bound?.name.orEmpty(), lockedCount = bound?.count ?: 0, lockedWeight = bound?.weight ?: 0)
     }
-    // On a phone: the list, or the chat.
-    var showingChat by remember(household.id, member.id) { mutableStateOf(false) }
+    // On a phone the conversation is the home screen and the list a drawer over it: false while the drawer is open.
+    var showingChat by remember(household.id, member.id) { mutableStateOf(true) }
 
     LaunchedEffect(controller) { controller.loadConversations() }
     LaunchedEffect(domains) { domains.load() }
@@ -306,20 +318,22 @@ fun HomeLayout(
     val openGarden = gardens?.store?.state?.collectAsState()?.value?.let { it.garden(it.openGardenId) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
+        val drawerWidth = minOf(maxWidth - 56.dp, 360.dp)
         val list = @Composable { modifier: Modifier ->
             ConversationList(
                 state = state,
                 household = household,
                 member = member,
                 onOpen = { gardens?.store?.open(null); controller.open(it); controller.search(""); onShowChat(true) },
-                onNew = { gardens?.store?.open(null); controller.startNew(); onShowChat(true) },
+                // When the conversation on screen has not begun, it is the new one already.
+                onNew = { gardens?.store?.open(null); if (state.active != null || state.messages.isNotEmpty()) controller.startNew(); controller.search(""); onShowChat(true) },
                 onOpenGarden = { gardens?.store?.open(it); onShowChat(true) },
                 onLoadMore = controller::loadMore,
                 onDelete = controller::delete,
                 onOpenSettings = onOpenSettings,
                 onSearch = controller::search,
                 modifier = modifier,
-                sectionBar = !wide,
+                touch = !wide,
             )
         }
         val chat = @Composable { modifier: Modifier ->
@@ -332,8 +346,9 @@ fun HomeLayout(
                 household = household,
                 member = member,
                 controller = controller,
-                onBack = if (wide) null else ({ onShowChat(false) }),
+                onBack = null,
                 modifier = modifier,
+                onMenu = if (wide) null else ({ onShowChat(false) }),
             )
         }
         if (wide) {
@@ -343,11 +358,33 @@ fun HomeLayout(
                 chat(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
+            // The conversation is the home screen; the list slides over it from the
+            // left (iOS: the sidebar column of a phone). Back closes the drawer, then
+            // leaves a conversation for the page not begun, then the app.
+            val open = !showingChat
+            val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            LaunchedEffect(open) { focus.clearFocus(force = true) }
+            val shift by animateDpAsState(if (open) 0.dp else -drawerWidth, tween(220))
+            val dim by animateFloatAsState(if (open) 0.32f else 0f, tween(220))
             Box(Modifier.fillMaxSize()) {
-                if (showingChat) {
-                    BackHandlerCompat { onShowChat(false) }
-                    chat(Modifier.fillMaxSize())
-                } else list(Modifier.fillMaxSize())
+                if (state.active != null && openGarden == null) BackHandlerCompat { controller.startNew() }
+                chat(Modifier.fillMaxSize())
+                if (open || shift > -drawerWidth) {
+                    if (open) BackHandlerCompat { onShowChat(true) }
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)).clickable(remember { MutableInteractionSource() }, null) { onShowChat(true) })
+                    // A swipe to the left puts the drawer away.
+                    var dragged by remember { mutableStateOf(0f) }
+                    list(
+                        Modifier.offset(x = shift).width(drawerWidth).fillMaxHeight()
+                            .clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp))
+                            .pointerInput(Unit) {
+                                detectHorizontalDragGestures(
+                                    onDragStart = { dragged = 0f },
+                                    onDragEnd = { if (dragged < -60.dp.toPx()) onShowChat(true) },
+                                ) { _, dx -> dragged += dx }
+                            },
+                    )
+                }
             }
         }
     }
