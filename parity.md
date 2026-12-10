@@ -117,7 +117,10 @@ Decided by Candide on 10 December 2026: the Android app follows the iOS app's la
 - The list: the wordmark alone at its head, and at its foot the member's picture (Settings), the search and a round new-conversation button. A row's menu is a long press; with a pointer (wide window) it keeps its ⋯.
 - No bar at the head of a conversation: round controls set on the page (`chat/Chrome.kt`), the conversation's actions in one capsule, its title behind ⋯ on a phone.
 
-Still to compare with iOS: the composer, then every other screen.
+- The composer (iOS `ComposerBar`) was a faithful port already; its +, suitcase and microphone are round controls of the same size as the header's, as on iOS 26. iOS's hide-keyboard button is not carried over: Android's navigation bar has one.
+- The header's capsule holds *Add someone* (`AddParticipantSheet`: who is here, whom to add; not for a guest) and, in a room, the participants' pictures.
+
+Still to compare with iOS: every other screen (Settings, domains, Carnet, the sheets).
 
 ## Ported in November 2026
 
