@@ -71,6 +71,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
@@ -153,6 +154,8 @@ fun ChatScreen(
     controller: ChatController,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** On a phone, where the list of conversations is a drawer: opens it. */
+    onMenu: (() -> Unit)? = null,
 ) {
     val theme = LocalMauriceTheme.current
     // Changes twice a turn; the text itself is read only by the reply row.
@@ -185,31 +188,50 @@ fun ChatScreen(
     }
 
     Column(modifier.background(theme.bg).statusBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L("chat.back_to_conversations"), tint = theme.ink) }
-            } else Spacer(Modifier.size(12.dp))
-            Text(
-                state.active?.title ?: "",
-                color = theme.ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            )
+        // No bar: round controls set on the page (iOS ConversationHeaderView, EmptyConversationHeader).
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).height(CONTROL), verticalAlignment = Alignment.CenterVertically) {
+            when {
+                // On a phone the list is a drawer: the page not begun shows the way to it, a conversation the way back.
+                onMenu != null && state.active == null -> RoundControl(Icons.Default.Menu, L("chat.back_to_conversations"), onClick = onMenu)
+                onMenu != null -> RoundControl(Icons.AutoMirrored.Filled.ArrowBack, L("chat.back_to_conversations"), onClick = onMenu)
+                onBack != null -> RoundControl(Icons.AutoMirrored.Filled.ArrowBack, L("chat.back_to_conversations"), onClick = onBack)
+            }
             // The member's domains this conversation has to do with.
             val domainStore = LocalDomains.current
-            if (domainStore != null) {
-                val domains by domainStore.state.collectAsState()
-                val blocks = state.messages.flatMap { it.data.orEmpty() }
-                val marks = remember(domains.rows, state.active?.mauriceId, state.active?.mauriceBoundBy, blocks) {
-                    pastilles(domains.rows, member.id, state.active?.mauriceId, state.active?.mauriceBoundBy == "auto", blocks)
+            val marks: @Composable () -> Unit = {
+                if (domainStore != null) {
+                    val domains by domainStore.state.collectAsState()
+                    val blocks = state.messages.flatMap { it.data.orEmpty() }
+                    val list = remember(domains.rows, state.active?.mauriceId, state.active?.mauriceBoundBy, blocks) {
+                        pastilles(domains.rows, member.id, state.active?.mauriceId, state.active?.mauriceBoundBy == "auto", blocks)
+                    }
+                    DomainPastilles(list, controller, canBind = state.activeId != null && state.participants.size <= 1, size = 30.dp)
                 }
-                DomainPastilles(marks, controller, canBind = state.activeId != null && state.participants.size <= 1)
             }
-            // What Carnet could keep from the exchange: never in a room, never for a guest.
-            state.active?.takeIf { state.participants.size <= 1 && member.role != eu.chezmaurice.core.model.Role.Guest }?.let { conversation ->
-                SuggestionsMark(conversation, drawerOpen = showSuggestions) { showSuggestions = true }
+            if (onMenu != null) {
+                // The title is behind ⋯, with what else the conversation says of itself.
+                Spacer(Modifier.width(8.dp))
+                marks()
+                Spacer(Modifier.weight(1f))
+            } else {
+                Text(
+                    state.active?.title ?: "",
+                    color = theme.ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = if (onBack != null) 12.dp else 4.dp),
+                )
+                marks()
+                Spacer(Modifier.width(8.dp))
             }
-            if (state.active != null) {
-                IconButton(onClick = { showDetails = true }) { Icon(Icons.Default.MoreVert, L("chat.details"), tint = theme.inkSoft) }
+            state.active?.let { conversation ->
+                ControlCapsule {
+                    // What Carnet could keep from the exchange: never in a room, never for a guest.
+                    if (state.participants.size <= 1 && member.role != eu.chezmaurice.core.model.Role.Guest) {
+                        SuggestionsMark(conversation, drawerOpen = showSuggestions) { showSuggestions = true }
+                    }
+                    Box(Modifier.size(CONTROL).clickable(role = androidx.compose.ui.semantics.Role.Button) { showDetails = true }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.MoreVert, L("chat.details"), tint = theme.inkSoft, modifier = Modifier.size(20.dp))
+                    }
+                }
             }
         }
         if (showDetails) DetailsSheet(state, member, household.serverUrl, controller) { showDetails = false }
@@ -221,7 +243,6 @@ fun ChatScreen(
         }
         reporting?.let { id -> ReportDialog(id, controller) { reporting = null } }
         reportingReply?.let { id -> AiReplyReportDialog(id, controller) { reportingReply = null } }
-        HorizontalDivider(color = theme.rule)
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
