@@ -1130,10 +1130,13 @@ private fun Composer(
                 if (hasContext) IconButton(onClick = onToggleTray, modifier = Modifier.size(34.dp).control()) {
                     Icon(DomainGlyphs.of("suitcase"), L("chat.review_context"), tint = if (trayOpen) legible(accent, theme.isDark) else theme.inkSoft, modifier = Modifier.size(20.dp))
                 }
-                modelPill()
-                // While listening, the gap up to the mic carries what it hears.
-                if (recording) LevelMeter(recorder, legible(accent, theme.isDark), Modifier.weight(1f).height(32.dp).padding(horizontal = 6.dp))
-                else Spacer(Modifier.weight(1f))
+                // The pill takes the room the buttons leave and shortens its name: in a room
+                // there are two of them to the right, and neither may be pushed off the row.
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    modelPill()
+                    // While listening, the gap up to the mic carries what it hears.
+                    if (recording) LevelMeter(recorder, legible(accent, theme.isDark), Modifier.weight(1f).height(32.dp).padding(horizontal = 6.dp))
+                }
                 if (canDictate || recording) {
                     Box(
                         Modifier.size(CONTROL).control().clickable(enabled = !transcribing) { if (recording) stopDictation() else askMic() },
@@ -1144,9 +1147,10 @@ private fun Composer(
                     }
                 }
                 // ➤ on the member's colour, muted while there is nothing to send; ⏹ while Maurice answers.
+                // A dark colour is lifted on a dark ground, or the muted round melts into the bubble.
                 val enabled = streaming || (canSend && mayAskMaurice)
                 Box(
-                    Modifier.size(CONTROL).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).background(accent)
+                    Modifier.size(CONTROL).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).background(legible(accent, theme.isDark))
                         .clickable(enabled = enabled) { if (streaming) onStop() else send() },
                     contentAlignment = Alignment.Center,
                 ) {

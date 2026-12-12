@@ -22,6 +22,7 @@ import eu.chezmaurice.core.model.Household
 import eu.chezmaurice.core.model.Member
 import eu.chezmaurice.core.model.Message
 import eu.chezmaurice.core.model.ModelInfo
+import eu.chezmaurice.core.model.Participant
 import eu.chezmaurice.core.model.Role
 import eu.chezmaurice.core.net.ApiClient
 import eu.chezmaurice.core.net.MauriceJson
@@ -70,9 +71,12 @@ class DomainsScreenshotTest {
     private val scope = CoroutineScope(Dispatchers.Default)
     private val client = ApiClient("https://maison.test", "t")
 
-    private fun home(state: ChatState, showingChat: Boolean, nav: DomainsNav = DomainsNav()): @Composable () -> Unit = {
+    private fun home(
+        state: ChatState, showingChat: Boolean, nav: DomainsNav = DomainsNav(),
+        domains: DomainsState = domainsState,
+    ): @Composable () -> Unit = {
         val controller = remember { ChatController(ChatApi(client), scope, "u2").also { it.seed(state) } }
-        val store = remember { DomainStore(DomainsApi(client), scope).also { it.seed(domainsState) } }
+        val store = remember { DomainStore(DomainsApi(client), scope).also { it.seed(domains) } }
         CompositionLocalProvider(LocalDomains provides store, LocalDomainsNav provides nav, LocalAccent provides hexColor(nadia.avatarColor)) {
             Surface(Modifier.fillMaxSize()) { HomeLayout(state, household, nadia, controller, showingChat, {}, {}) }
         }
@@ -81,6 +85,27 @@ class DomainsScreenshotTest {
     @Test fun listWithMarks() {
         val state = ChatState(conversations = conversations, activeId = "c1")
         for (look in listOf(Looks.day, Looks.night)) snapshot("domains-conversations", Frames.phone, look, home(state, showingChat = false))
+    }
+
+    /**
+     * A room, with a model whose name is long: ➤ and 💬 both stay on the row,
+     * and the pill is what gives way. The household of these pictures does not
+     * transcribe, so the frames are a mic's width (48 dp) narrower than the
+     * phones they stand for.
+     */
+    @Test fun roomComposer() {
+        val state = ChatState(
+            conversations = conversations, activeId = "c3",
+            messages = listOf(Message("m1", role = "user", content = "On écrit à la mairie ?", authorId = "u2")),
+            participants = listOf(
+                Participant("u2", role = "owner", displayName = "Nadia", avatarColor = "#a6452e"),
+                Participant("u1", displayName = "Camille", avatarColor = "#3d6b4f"),
+            ),
+        )
+        val long = domainsState.copy(models = listOf(ModelInfo("m1", "Claude Opus (abonnement)", provider = "anthropic", isDefault = true), ModelInfo("m2", "Qwen 3.6", provider = "scaleway")))
+        for (frame in listOf(Frame("phone-small-less-mic", 312, 640), Frame("phone-less-mic", 345, 852))) for (look in listOf(Looks.day, Looks.night)) {
+            snapshot("room-composer", frame, look, home(state, showingChat = true, domains = long))
+        }
     }
 
     @Test fun sheet() {
