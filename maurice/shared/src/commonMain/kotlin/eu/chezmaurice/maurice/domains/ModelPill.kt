@@ -101,7 +101,7 @@ fun ModelPill(mauriceId: String?, enabled: Boolean) {
             Spacer(Modifier.size(5.dp))
             Text(
                 current?.name ?: "—", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = theme.ink.copy(alpha = if (enabled) 1f else 0.5f),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).widthIn(max = 160.dp),
             )
             Icon(Icons.Default.KeyboardArrowDown, L("chat.switch_model"), tint = theme.inkMute, modifier = Modifier.size(14.dp))
         }
