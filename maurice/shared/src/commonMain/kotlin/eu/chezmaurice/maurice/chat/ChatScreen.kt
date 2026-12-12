@@ -1147,10 +1147,11 @@ private fun Composer(
                     }
                 }
                 // ➤ on the member's colour, muted while there is nothing to send; ⏹ while Maurice answers.
-                // A dark colour is lifted on a dark ground, or the muted round melts into the bubble.
+                // A dark colour is lifted on a dark ground, or the rounds melt into the field.
+                val fill = legible(accent, theme.isDark)
                 val enabled = streaming || (canSend && mayAskMaurice)
                 Box(
-                    Modifier.size(CONTROL).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).background(legible(accent, theme.isDark))
+                    Modifier.size(CONTROL).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).background(fill)
                         .clickable(enabled = enabled) { if (streaming) onStop() else send() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1161,7 +1162,7 @@ private fun Composer(
                     // 💬 — the room's default: filled in the member's colour once there is a draft.
                     Box(
                         Modifier.size(CONTROL).clip(CircleShape)
-                            .background(if (canSend) accent else Color.Transparent)
+                            .background(if (canSend) fill else Color.Transparent)
                             .clickable(enabled = canSend, onClick = ::post),
                         contentAlignment = Alignment.Center,
                     ) { Icon(MauriceIcons.ChatBubble, L("chat.post_humans"), tint = if (canSend) Color.White else theme.inkMute, modifier = Modifier.size(19.dp)) }
