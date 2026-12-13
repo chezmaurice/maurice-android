@@ -304,7 +304,7 @@ fun ChatScreen(
                                 (!message.id.startsWith("local-") || message.id == state.unsentId)) controller::regenerate else null,
                             author = if (state.participants.size > 1) state.participants.firstOrNull { it.memberId == message.authorId } else null,
                             trail = state.trails[message.id].orEmpty(),
-                            accent = hexColor(member.avatarColor),
+                            accent = memberAccent(member.avatarColor),
                             onSendText = { controller.send(it) },
                             decideFact = controller::decideFact,
                             onReport = { reporting = message.id },
@@ -370,7 +370,7 @@ fun ChatScreen(
         }
         // Received read-only from another household: no composer, the band and a way on.
         val receivedFrom = state.activeReceivedFrom
-        if (receivedFrom != null) ReceivedBand(receivedFrom, hexColor(member.avatarColor), onContinue = { controller.startFromReceived() })
+        if (receivedFrom != null) ReceivedBand(receivedFrom, memberAccent(member.avatarColor), onContinue = { controller.startFromReceived() })
         else Composer(
             mayAskMaurice = consent?.mayUseAI != false,
             streaming = state.turnRunning,
@@ -378,7 +378,7 @@ fun ChatScreen(
             transcribe = controller::transcribe,
             readArticle = controller::readArticle,
             room = state.participants.size > 1,
-            accent = hexColor(member.avatarColor),
+            accent = memberAccent(member.avatarColor),
             onPost = { text, images, links, _ -> scroll.sent(); controller.send(text, images = images, summon = false, links = links) },
             onSend = { text, images, links, takeBack -> scroll.sent(); controller.send(text, images = images, onNotSent = takeBack, links = links) },
             onShareArticle = { text, links -> scroll.sent(); controller.send(text, summon = false, links = links) },
@@ -399,7 +399,7 @@ fun ChatScreen(
             footer = {
                 if (state.messages.isEmpty() && state.lines.isEmpty() && !hasLive) {
                     val unseen = LocalDomains.current?.state?.collectAsState()?.value?.unseen ?: 0
-                    eu.chezmaurice.maurice.sections.SectionBar(proposals = unseen, dot = hexColor(member.avatarColor))
+                    eu.chezmaurice.maurice.sections.SectionBar(proposals = unseen, dot = memberAccent(member.avatarColor))
                 }
             },
         )
@@ -1174,9 +1174,30 @@ private fun Composer(
     }
 }
 
-/** A member's colour, lifted on dark grounds so a name stays readable. */
-internal fun legible(color: Color, onDark: Boolean): Color =
-    if (onDark && color.luminance() < 0.25f) lerp(color, Color.White, 0.45f) else color
+/**
+ * A member's colour, lifted on dark grounds so that a name stays readable and
+ * a fill stands off the page. A colour already lifted comes back as it is: the
+ * member's accent is lifted where it is provided, and again by those who draw
+ * with it.
+ */
+internal fun legible(color: Color, onDark: Boolean): Color {
+    if (!onDark || color.luminance() >= LEGIBLE) return color
+    var share = 0.45f
+    var lifted = lerp(color, Color.White, share)
+    // The darkest colours need more than the usual share to clear the bar.
+    while (lifted.luminance() < LEGIBLE && share < 1f) { share += 0.05f; lifted = lerp(color, Color.White, share) }
+    return lifted
+}
+
+private const val LEGIBLE = 0.25f
+
+/**
+ * The colour a member's screens draw with — fills, tints, marks: their own,
+ * lifted once on a dark ground, where a dark colour would leave all of them
+ * without contrast.
+ */
+@Composable
+fun memberAccent(hex: String?): Color = legible(hexColor(hex), LocalMauriceTheme.current.isDark)
 
 /**
  * The voice's loudness as bars running right to left, newest by the mic —
