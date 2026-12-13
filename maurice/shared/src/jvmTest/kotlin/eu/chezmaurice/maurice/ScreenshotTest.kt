@@ -58,6 +58,8 @@ class ScreenshotTest {
         > Le secret : ne pas trop travailler la pâte.
 
         Pour la sauce, faites mousser `80 g` de beurre avec une dizaine de feuilles de sauge.
+
+        Servez aussitôt, avec du parmesan.
     """.trimIndent()
 
     private val thread = listOf(
