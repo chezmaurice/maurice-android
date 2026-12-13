@@ -3,11 +3,13 @@ package eu.chezmaurice.maurice.chat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.markdownPadding
 import eu.chezmaurice.ui.LocalMauriceTheme
 
 /**
@@ -29,10 +31,17 @@ fun ReplyText(content: String, serverUrl: String, modifier: Modifier = Modifier)
             quote = body.copy(color = theme.inkSoft), bullet = body, list = body, ordered = body,
             code = body.copy(fontSize = 14.sp, color = theme.codeInk),
         ),
+        padding = markdownPadding(block = BLOCK_GAP),
         imageTransformer = Coil3ImageTransformerImpl,
         modifier = modifier,
     )
 }
+
+/**
+ * Above and below each block of a reply. Two blocks are then 12 dp apart: three
+ * quarters of the body size, as `ReplyText.swift` sets them.
+ */
+private val BLOCK_GAP = 6.dp
 
 private val FENCE = Regex("""(?m)^(`{3,})(pasted|article)[ \t]*\n([\s\S]*?)\n\1[ \t]*$""")
 private val SERVER_IMAGE = Regex("""\]\((/api/[^)\s]+)\)""")
