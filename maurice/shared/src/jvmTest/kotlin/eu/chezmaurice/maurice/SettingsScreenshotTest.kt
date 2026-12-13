@@ -10,9 +10,9 @@ import eu.chezmaurice.core.model.Role
 import eu.chezmaurice.core.net.MauriceJson
 import eu.chezmaurice.core.session.Session
 import eu.chezmaurice.core.store.MemoryKeyValueStore
+import eu.chezmaurice.maurice.chat.memberAccent
 import eu.chezmaurice.maurice.domains.LocalAccent
 import eu.chezmaurice.maurice.settings.SettingsScreen
-import eu.chezmaurice.ui.hexColor
 import kotlinx.serialization.builtins.ListSerializer
 import kotlin.test.Test
 
@@ -35,7 +35,7 @@ class SettingsScreenshotTest {
             val (session, household) = session(member)
             for (frame in listOf(Frames.tallPhone, Frames.desktop)) for (look in listOf(Looks.day, Looks.night)) {
                 snapshot("settings-$name", frame, look) {
-                    CompositionLocalProvider(LocalAccent provides hexColor(member.avatarColor)) {
+                    CompositionLocalProvider(LocalAccent provides memberAccent(member.avatarColor)) {
                         Surface(Modifier.fillMaxSize()) { SettingsScreen(session, household, member) {} }
                     }
                 }

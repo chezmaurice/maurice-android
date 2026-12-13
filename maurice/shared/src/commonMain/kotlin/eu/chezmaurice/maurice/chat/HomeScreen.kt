@@ -231,7 +231,7 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         LocalDomainsNav provides nav,
         LocalComposer provides composer,
         LocalComposerFactory provides { ComposerStore(ComposerApi(session.api()!!), scope) },
-        LocalAccent provides hexColor(member.avatarColor),
+        LocalAccent provides memberAccent(member.avatarColor),
         LocalAiConsent provides consent,
         eu.chezmaurice.maurice.composer.LocalMemberId provides member.id,
         eu.chezmaurice.maurice.sections.LocalTipStore provides session.store,
@@ -275,7 +275,7 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
                     openConversation = { id -> OpenRequest.put(OpenTarget(null, id)) },
                     talkOver = { url, title -> ShareInbox.put(SharedDraft(url = url, title = title)) },
                 )
-                carnet.Section(session, household, member, actions) { SectionBar(proposals = domainsState.unseen, dot = hexColor(member.avatarColor)) }
+                carnet.Section(session, household, member, actions) { SectionBar(proposals = domainsState.unseen, dot = LocalAccent.current) }
             }
             // Crossing 20, 10 or 5 % of the household's budget: a toast, over everything.
             val alert = budgetState.alert

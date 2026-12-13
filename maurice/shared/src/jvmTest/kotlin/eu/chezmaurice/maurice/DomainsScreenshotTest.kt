@@ -27,11 +27,11 @@ import eu.chezmaurice.core.model.Role
 import eu.chezmaurice.core.net.ApiClient
 import eu.chezmaurice.core.net.MauriceJson
 import eu.chezmaurice.maurice.chat.HomeLayout
+import eu.chezmaurice.maurice.chat.memberAccent
 import eu.chezmaurice.maurice.domains.DomainsNav
 import eu.chezmaurice.maurice.domains.LocalAccent
 import eu.chezmaurice.maurice.domains.LocalDomains
 import eu.chezmaurice.maurice.domains.LocalDomainsNav
-import eu.chezmaurice.ui.hexColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -77,7 +77,7 @@ class DomainsScreenshotTest {
     ): @Composable () -> Unit = {
         val controller = remember { ChatController(ChatApi(client), scope, "u2").also { it.seed(state) } }
         val store = remember { DomainStore(DomainsApi(client), scope).also { it.seed(domains) } }
-        CompositionLocalProvider(LocalDomains provides store, LocalDomainsNav provides nav, LocalAccent provides hexColor(nadia.avatarColor)) {
+        CompositionLocalProvider(LocalDomains provides store, LocalDomainsNav provides nav, LocalAccent provides memberAccent(nadia.avatarColor)) {
             Surface(Modifier.fillMaxSize()) { HomeLayout(state, household, nadia, controller, showingChat, {}, {}) }
         }
     }

@@ -212,7 +212,7 @@ fun MembersPane(session: Session, household: Household, me: Member) {
         SetCard {
             members.forEachIndexed { i, m ->
                 if (i > 0) SetDivider()
-                androidx.compose.runtime.CompositionLocalProvider(LocalAccent provides hexColor(m.avatarColor)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalAccent provides eu.chezmaurice.maurice.chat.memberAccent(m.avatarColor)) {
                     IndexRow(if (m.role == Role.Admin) "crown" else "person", m.displayName) { editing = m }
                 }
             }
