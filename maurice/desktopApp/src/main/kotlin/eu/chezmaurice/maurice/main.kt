@@ -26,7 +26,7 @@ private fun desktopDevice(): DeviceInfo? {
         os.startsWith("Linux") -> "Linux"
         else -> return null
     }
-    return DeviceInfo(platform = platform, model = null, osVersion = System.getProperty("os.version"), app = "maurice", appVersion = null)
+    return DeviceInfo(platform = platform, model = null, osVersion = System.getProperty("os.version"), app = "maurice", appVersion = System.getProperty("maurice.version"))
 }
 
 fun main() {
