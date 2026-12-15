@@ -14,6 +14,8 @@ dependencies {
     implementation(projects.carnet.shared)
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutines.swing)
+    // The Windows title bar in the app's colours (TitleBar.kt).
+    implementation(libs.jna)
 }
 
 // One version for the app on every platform: the Android app's versionName.
