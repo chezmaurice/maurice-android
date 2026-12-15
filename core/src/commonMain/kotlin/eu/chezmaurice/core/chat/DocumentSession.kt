@@ -18,6 +18,9 @@ import kotlinx.coroutines.launch
 /** What the panel says above the text, until the next thing done. */
 sealed interface DocumentNotice {
     data class Refused(val why: DocumentRefusal) : DocumentNotice
+
+    /** The hold was lost to someone else while the editor was open: the text typed is still there. */
+    data object HoldLost : DocumentNotice
     /** A copy is in the member's notes, under this title. */
     data class Kept(val title: String) : DocumentNotice
     data object KeepFailed : DocumentNotice
@@ -128,7 +131,11 @@ class DocumentSession(
                 } catch (e: Throwable) {
                     // Lost to someone else (the hold ran out while the app slept): said, the text stays.
                     val why = DocumentRefusal.of(e)
-                    if (why is DocumentRefusal.BeingEdited || why is DocumentRefusal.Gone) refused(e)
+                    if (why is DocumentRefusal.Gone) refused(e)
+                    if (why is DocumentRefusal.BeingEdited) {
+                        why.document?.let(onChanged)
+                        _view.update { it.copy(notice = DocumentNotice.HoldLost) }
+                    }
                 }
             }
         }

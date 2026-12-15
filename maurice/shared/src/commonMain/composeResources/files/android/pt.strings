@@ -33,6 +33,8 @@
 "document.refused.ai_consent" = "Não aceitaste o fornecedor de IA desta conversa: o que se escreve aqui é lido por ele, por isso não podes escrever no documento.";
 "document.refused.forbidden" = "Só quem criou o documento ou abriu a conversa pode fazer isso.";
 "document.refused.too_long" = "O documento é demasiado longo.";
+"document.refused.hold_lost" = "Já não tens o documento: outra pessoa está a alterá-lo. O teu texto continua aqui; copia o que precisares antes de cancelar.";
+"document.refused.read_only" = "Esta conversa só pode ser lida.";
 "event.document_added" = "%@ adicionou o documento « %@ »";
 "event.document_added.you" = "Adicionaste o documento « %@ »";
 "event.document_edited" = "%@ alterou « %@ » à mão";

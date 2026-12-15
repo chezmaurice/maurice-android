@@ -191,11 +191,13 @@ internal fun documentByline(d: ConversationDocument, words: (String, Array<Any?>
 internal fun documentNoticeText(notice: DocumentNotice, words: (String, Array<Any?>) -> String): String = when (notice) {
     is DocumentNotice.Kept -> words("document.kept", arrayOf(notice.title))
     DocumentNotice.KeepFailed -> words("document.keep_failed", emptyArray())
+    DocumentNotice.HoldLost -> words("document.refused.hold_lost", emptyArray())
     is DocumentNotice.Refused -> when (val why = notice.why) {
         is DocumentRefusal.BeingEdited -> words("document.refused.being_edited", emptyArray())
         is DocumentRefusal.Stale -> words("document.refused.stale", emptyArray())
         is DocumentRefusal.AiConsent -> words("document.refused.ai_consent", emptyArray())
         DocumentRefusal.Forbidden -> words("document.refused.forbidden", emptyArray())
+        DocumentRefusal.ReadOnly -> words("document.refused.read_only", emptyArray())
         DocumentRefusal.TooLong -> words("document.refused.too_long", emptyArray())
         DocumentRefusal.Gone -> words("document.card.gone", emptyArray())
         DocumentRefusal.TooMany -> "too_many"

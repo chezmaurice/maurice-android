@@ -189,7 +189,7 @@ class ConversationDocumentsTest {
         assertEquals("Ben", assertIs<DocumentRefusal.BeingEdited>(refusal("held")).document?.editing?.by?.displayName)
         assertEquals("Mistral", assertIs<DocumentRefusal.AiConsent>(refusal("consent")).provider)
         assertEquals(DocumentRefusal.Forbidden, refusal("forbidden"))
-        assertEquals(DocumentRefusal.Forbidden, refusal("readonly"))
+        assertEquals(DocumentRefusal.ReadOnly, refusal("readonly"))
         assertEquals(DocumentRefusal.TooLong, refusal("long"))
         assertEquals(DocumentRefusal.TooMany, refusal("many"))
         assertEquals(DocumentRefusal.Gone, refusal("gone"))
@@ -334,6 +334,19 @@ class ConversationDocumentsTest {
         val renewals = home.calls.count { it == "POST /editing" }
         withContext(Dispatchers.Default) { kotlinx.coroutines.delay(150) }
         assertEquals(renewals, home.calls.count { it == "POST /editing" })
+    }
+
+    @Test fun aHoldLostToSomeoneElseIsSaidAtOnceAndTheEditorStaysOpen() = runTest {
+        val home = Household(this@ConversationDocumentsTest)
+        val session = home.session(renewMillis = 40)
+        session.load()
+        assertTrue(session.startEditing())
+        // The hold ran out and someone else took the document.
+        home.holder = ben
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (session.view.value.notice == null) kotlinx.coroutines.delay(10) } }
+        assertEquals(DocumentNotice.HoldLost, session.view.value.notice)
+        assertTrue(session.view.value.editing)
+        assertEquals("Ben", home.told.last().editing?.by?.displayName)
     }
 
     @Test fun aTitleLeftEmptyKeepsTheOneItHad() = runTest {

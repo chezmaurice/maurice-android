@@ -139,6 +139,9 @@ sealed interface DocumentRefusal {
     data class AiConsent(val provider: String) : DocumentRefusal
     /** 403: not theirs to take away, or a conversation nothing is written in. */
     data object Forbidden : DocumentRefusal
+
+    /** The conversation can only be read. */
+    data object ReadOnly : DocumentRefusal
     /** 413. */
     data object TooLong : DocumentRefusal
     /** 409: the conversation holds as many as it may. */
@@ -160,6 +163,7 @@ sealed interface DocumentRefusal {
                 e.status == 409 && e.message == "too_many" -> TooMany
                 e.status == 403 && e.message == "ai_consent" ->
                     AiConsent(((e.body?.get("provider") as? JsonObject)?.get("name") as? JsonPrimitive)?.content.orEmpty())
+                e.status == 403 && e.message == "read_only" -> ReadOnly
                 e.status == 403 -> Forbidden
                 e.status == 413 -> TooLong
                 // An older household answers `unknown_route`: not a document taken away.
