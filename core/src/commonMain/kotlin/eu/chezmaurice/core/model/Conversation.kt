@@ -129,6 +129,12 @@ data class ConversationDetail(
     @SerialName("imported_from") val importedFrom: String? = null,
     /** What happened besides what was said (a room's table, its people). Absent from an older server. */
     val events: List<RoomLine>? = null,
+    /**
+     * The documents written beside it, without their text. Always there, even
+     * empty, on a household that has documents; absent from an older one: the
+     * app then shows nothing about them.
+     */
+    val documents: List<ConversationDocument>? = null,
 )
 
 @Serializable

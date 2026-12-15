@@ -114,5 +114,5 @@ suspend fun HttpResponse.toApiError(): ApiError {
     val body = runCatching { MauriceJson.parseToJsonElement(text).jsonObject }.getOrNull()
     val said = runCatching { body?.get("error")?.jsonPrimitive?.content }.getOrNull()
     val code = runCatching { body?.get("code")?.jsonPrimitive?.content }.getOrNull()
-    return ApiError(status.value, said ?: text.ifBlank { status.description }, headers["Retry-After"]?.toIntOrNull(), fromServer = said != null, code = code)
+    return ApiError(status.value, said ?: text.ifBlank { status.description }, headers["Retry-After"]?.toIntOrNull(), fromServer = said != null, code = code, body = body)
 }

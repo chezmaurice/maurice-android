@@ -50,6 +50,9 @@ data class Renamed(val title: String? = null)
 /** The conversation routes, `/api/conversations…`. */
 class ChatApi(private val api: ApiClient) {
 
+    /** The documents written beside a conversation. */
+    val documents = DocumentsApi(api)
+
     suspend fun conversations(limit: Int = 40, before: Conversation? = null): List<Conversation> {
         val cursor = before?.let {
             "&before_at=${it.updatedAt.encodeURLParameter()}&before_id=${it.id.encodeURLParameter()}"

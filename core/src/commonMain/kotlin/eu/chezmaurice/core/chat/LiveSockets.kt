@@ -40,6 +40,10 @@ sealed interface RoomEvent {
     data class Line(val line: eu.chezmaurice.core.model.RoomLine) : RoomEvent
     /** The room's table changed: what is on it now. */
     data class Table(val table: List<eu.chezmaurice.core.model.TableEntry>) : RoomEvent
+    /** A document was written or changed, taken for editing by hand or handed back (without its text). */
+    data class Document(val document: eu.chezmaurice.core.model.ConversationDocument) : RoomEvent
+    /** A document was taken away. */
+    data class DocumentRemoved(val id: String) : RoomEvent
 }
 
 @Serializable
@@ -56,6 +60,9 @@ private data class RawSocketEvent(
     val participants: List<Participant>? = null,
     val event: eu.chezmaurice.core.model.RoomLine? = null,
     val table: List<eu.chezmaurice.core.model.TableEntry>? = null,
+    val document: eu.chezmaurice.core.model.ConversationDocument? = null,
+    /** `document_removed`: which one. */
+    val id: String? = null,
 )
 
 internal fun parseUserEvent(text: String): UserEvent? {
@@ -78,6 +85,8 @@ internal fun parseRoomEvent(text: String): RoomEvent? {
         "summoned" -> raw.by?.let { RoomEvent.Summoned(it) }
         "event" -> raw.event?.let { RoomEvent.Line(it) }
         "table" -> raw.table?.let { RoomEvent.Table(it) }
+        "document" -> raw.document?.let { RoomEvent.Document(it) }
+        "document_removed" -> raw.id?.let { RoomEvent.DocumentRemoved(it) }
         else -> null
     }
 }

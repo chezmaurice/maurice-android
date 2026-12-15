@@ -21,7 +21,7 @@ fun JsonElement?.strings(key: String): List<String> = array(key).mapNotNull { (i
 val DataBlock.cardKind: String? get() = (data["card"] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** The kinds drawn under the reply, as part of the answer (`DataCardStack.answerKinds`). */
-val ANSWER_CARDS = setOf("candidates", "media", "fact", "review")
+val ANSWER_CARDS = setOf("candidates", "media", "fact", "review", "document")
 
 fun List<DataBlock>.answerCards(): List<DataBlock> = filter { it.cardKind in ANSWER_CARDS }
 

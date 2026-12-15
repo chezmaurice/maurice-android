@@ -21,7 +21,7 @@ data class RoomPerson(
 @Serializable
 data class RoomLine(
     val id: String,
-    /** table_added | table_removed | joined | left | removed. */
+    /** table_added | table_removed | joined | left | removed | document_added | document_edited | document_removed. */
     val kind: String = "",
     val actor: RoomPerson? = null,
     val data: Payload = Payload(),
@@ -33,7 +33,12 @@ data class RoomLine(
         val item: Item? = null,
         val member: RoomPerson? = null,
         @SerialName("added_by") val addedBy: RoomPerson? = null,
+        /** What a person did by hand to a document of the conversation. */
+        val document: DocumentRef? = null,
     )
+
+    @Serializable
+    data class DocumentRef(val id: String = "", val title: String = "", val version: Int? = null)
 
     /** [id] comes as a string or a number (a book's is a number). */
     @Serializable
@@ -52,6 +57,10 @@ data class RoomLine(
     val entryCard: Item? get() = data.item?.takeIf { kind == "table_added" && it.collection != null }
 
     val aboutTable: Boolean get() = kind.startsWith("table_")
+
+    /** The document a line is about, when it can still be opened from it (not once taken away). */
+    val documentToOpen: String? get() =
+        data.document?.id?.takeIf { it.isNotEmpty() && (kind == "document_added" || kind == "document_edited") }
 }
 
 /**

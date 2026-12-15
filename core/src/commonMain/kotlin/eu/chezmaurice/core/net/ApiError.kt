@@ -15,6 +15,11 @@ class ApiError(
     val fromServer: Boolean = false,
     /** The server's `code`, when it gives one (`password_wrong`, `ai_consent_required`…). */
     val code: String? = null,
+    /**
+     * The whole answer, when it was a JSON object: some refusals say more than
+     * a word (a document's `stale` and `being_edited` carry the document).
+     */
+    val body: kotlinx.serialization.json.JsonObject? = null,
 ) : Exception(message) {
     val isUnauthorized: Boolean get() = status == 401
 
