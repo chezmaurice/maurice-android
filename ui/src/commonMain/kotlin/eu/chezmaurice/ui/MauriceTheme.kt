@@ -107,17 +107,18 @@ fun wordmarkFamily(): FontFamily = FontFamily(Font(Res.font.young_serif_regular)
 @Composable
 fun wordmark(size: TextUnit): TextStyle = TextStyle(fontFamily = wordmarkFamily(), fontSize = size)
 
+/** The theme a palette id stands for; "auto" follows the system. */
+@Composable
+fun themeFor(paletteId: String): MauriceTheme =
+    if (paletteId == "auto") Palettes.named(if (isSystemInDarkTheme()) "studio" else "cream") else Palettes.named(paletteId)
+
 /**
  * The app theme. `paletteId` "auto" follows the system: cream by day,
  * studio by night, as on iOS.
  */
 @Composable
 fun MauriceThemeProvider(paletteId: String = "auto", content: @Composable () -> Unit) {
-    val theme = if (paletteId == "auto") {
-        Palettes.named(if (isSystemInDarkTheme()) "studio" else "cream")
-    } else {
-        Palettes.named(paletteId)
-    }
+    val theme = themeFor(paletteId)
     val scheme = if (theme.isDark) {
         darkColorScheme(
             background = theme.bg, surface = theme.surface, surfaceVariant = theme.surfaceAlt,
