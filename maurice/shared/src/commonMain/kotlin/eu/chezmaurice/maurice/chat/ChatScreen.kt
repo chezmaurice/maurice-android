@@ -54,6 +54,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -139,6 +141,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 
+/**
+ * A conversation, and the document open beside it when one is
+ * (`ChatView`'s inspector): a column of its own where the window is wide
+ * enough, over the thread on a phone.
+ */
 @Composable
 fun ChatScreen(
     state: ChatState,
@@ -149,6 +156,65 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
     /** On a phone, where the list of conversations is a drawer: opens it. */
     onMenu: (() -> Unit)? = null,
+) {
+    val theme = LocalMauriceTheme.current
+    val shownId = state.shownDocumentId
+    // The open document's session, and what is being typed in it: above the
+    // panel, which moves when the window crosses the width of two columns.
+    val panel = remember(controller, state.activeId, shownId) { shownId?.let(controller::documentSession)?.let(::DocumentPanelState) }
+    DisposableEffect(panel) { onDispose { panel?.session?.close() } }
+    val close = { controller.showDocument(null) }
+    val beforeAsking: (suspend () -> Boolean)? = if (panel != null) ({ panel.saveBeforeAsking() }) else null
+    val document: @Composable (Modifier) -> Unit = { m ->
+        if (panel != null) DocumentPanel(
+            panel,
+            listed = state.documents?.firstOrNull { it.id == shownId },
+            listKnown = state.documents != null,
+            memberId = member.id,
+            openedConversation = state.active?.userId == member.id || state.participants.any { it.memberId == member.id && it.role == "owner" },
+            readOnly = state.activeReceivedFrom != null,
+            serverUrl = household.serverUrl,
+            onClose = close,
+            modifier = m,
+        )
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(theme.bg)) {
+        val beside = maxWidth >= DOCUMENT_BESIDE
+        val besideWidth = (maxWidth / 2).coerceIn(340.dp, 480.dp)
+        Row(Modifier.fillMaxSize()) {
+            ConversationPane(
+                state, household, member, controller, onBack, Modifier.weight(1f).fillMaxHeight(), onMenu,
+                beforeAsking = beforeAsking,
+            )
+            if (panel != null && beside) {
+                androidx.compose.material3.VerticalDivider(color = theme.rule)
+                document(Modifier.width(besideWidth).fillMaxHeight().statusBarsPadding().imePadding().navigationBarsPadding())
+            }
+        }
+        if (panel != null && !beside) {
+            BackHandlerCompat(close)
+            // Over the thread, which hears nothing of what is tapped here.
+            document(Modifier.fillMaxSize().pointerInput(Unit) {}.background(theme.bg).statusBarsPadding().imePadding().navigationBarsPadding())
+        }
+    }
+}
+
+/** The conversation itself: its controls, its thread, its composer. */
+@Composable
+private fun ConversationPane(
+    state: ChatState,
+    household: Household,
+    member: Member,
+    controller: ChatController,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    onMenu: (() -> Unit)? = null,
+    /**
+     * Called before a message goes to Maurice, when a document is open: what
+     * the member is typing in it is saved first. False: it could not be, and
+     * the message stays in the composer.
+     */
+    beforeAsking: (suspend () -> Boolean)? = null,
 ) {
     val theme = LocalMauriceTheme.current
     // Changes twice a turn; the text itself is read only by the reply row.
@@ -228,6 +294,8 @@ fun ChatScreen(
                     if (state.participants.size <= 1 && member.role != eu.chezmaurice.core.model.Role.Guest) {
                         SuggestionsMark(conversation, drawerOpen = showSuggestions) { showSuggestions = true }
                     }
+                    // The documents written beside the conversation, once there is one.
+                    DocumentsButton(state.documents.orEmpty(), state.shownDocumentId, controller::showDocument)
                     // Adding someone turns the conversation into a room. Not for a guest, who knows no one here to add.
                     if (member.role != eu.chezmaurice.core.model.Role.Guest) Box(Modifier.size(CONTROL).clickable(role = androidx.compose.ui.semantics.Role.Button) { showAdd = true }, contentAlignment = Alignment.Center) {
                         Icon(DomainGlyphs.of("person.badge.plus"), L("chat.add_someone_help"), tint = theme.inkSoft, modifier = Modifier.size(20.dp))
@@ -249,8 +317,9 @@ fun ChatScreen(
         reporting?.let { id -> ReportDialog(id, controller) { reporting = null } }
         reportingReply?.let { id -> AiReplyReportDialog(id, controller) { reportingReply = null } }
 
+        val threadDocuments = remember(state.documents, controller) { ThreadDocuments(state.documents, controller::showDocument) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
+            CompositionLocalProvider(LocalThreadDocuments provides threadDocuments) { when {
                 state.loadingMessages -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), color = theme.inkMute, strokeWidth = 2.dp)
                 // A room whose only lines are events (someone added, an item put on
                 // the table) is a thread already, not the empty page.
@@ -320,7 +389,7 @@ fun ChatScreen(
                         Column(COLUMN.padding(vertical = 10.dp)) { ActivityLine(Streaming(thinking = true)) }
                     }
                 }
-            }
+            } }
         }
 
         state.error?.let { error ->
@@ -380,7 +449,11 @@ fun ChatScreen(
             room = state.participants.size > 1,
             accent = memberAccent(member.avatarColor),
             onPost = { text, images, links, _ -> scroll.sent(); controller.send(text, images = images, summon = false, links = links) },
-            onSend = { text, images, links, takeBack -> scroll.sent(); controller.send(text, images = images, onNotSent = takeBack, links = links) },
+            onSend = { text, images, links, takeBack ->
+                val send = { scroll.sent(); controller.send(text, images = images, onNotSent = takeBack, links = links) }
+                // A document being changed by hand is saved first: Maurice writes in the one its asker holds.
+                if (beforeAsking == null) send() else releaseScope.launch { if (beforeAsking()) send() else takeBack() }
+            },
             onShareArticle = { text, links -> scroll.sent(); controller.send(text, summon = false, links = links) },
             serverUrl = household.serverUrl,
             onStop = controller::stop,
@@ -590,13 +663,15 @@ internal fun List<Piece>.withoutCarded(urls: Set<String>): List<Piece> =
 /**
  * The lines of a room that are not messages — "Anna put « Allotment » on the
  * table", "Anna added Ben": centred, small, between the messages
- * (`RoomEventLine`). A line about the table opens the context tray.
+ * (`RoomEventLine`). A line about the table opens the context tray; one
+ * about a document, the document.
  */
 @Composable
 private fun RoomLines(lines: List<RoomLine>, memberId: String, serverUrl: String, onOpenTable: () -> Unit) {
     if (lines.isEmpty()) return
     val theme = LocalMauriceTheme.current
     val strings = LocalStrings.current
+    val documents = LocalThreadDocuments.current
     Column(COLUMN.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (line in lines) {
             // An entry of Carnet put on the table is a card: what everyone is talking about, in view.
@@ -604,9 +679,12 @@ private fun RoomLines(lines: List<RoomLine>, memberId: String, serverUrl: String
             if (card != null) { TableEntryCard(line, card, memberId, serverUrl); continue }
             val text = roomLineText(line, memberId) { key, args -> strings(key, *args) }
             if (text.isEmpty()) continue
+            // A line about a document opens it, as long as it is there.
+            val document = line.documentToOpen?.takeIf { documents?.has(it) == true }
             Row(
                 Modifier.clip(CircleShape).background(theme.bg.copy(alpha = 0.6f)).border(0.5.dp, theme.rule, CircleShape)
-                    .clickable(enabled = line.aboutTable, onClick = onOpenTable).padding(horizontal = 10.dp, vertical = 5.dp),
+                    .clickable(enabled = line.aboutTable || document != null) { if (document != null) documents?.open(document) else onOpenTable() }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -614,6 +692,7 @@ private fun RoomLines(lines: List<RoomLine>, memberId: String, serverUrl: String
                         "table_added" -> "tray.full"
                         "table_removed" -> "tray.and.arrow.up"
                         "joined" -> "person.badge.plus"
+                        "document_added", "document_edited", "document_removed" -> "doc.text"
                         else -> "minus.circle"
                     }),
                     null, tint = theme.inkMute, modifier = Modifier.size(11.dp),
@@ -710,7 +789,10 @@ internal fun roomLineText(line: RoomLine, memberId: String, words: (String, Arra
     val who = line.actor?.displayName ?: "?"
     val title = line.data.item?.title.orEmpty()
     val member = line.data.member?.displayName ?: "?"
+    val document = line.data.document?.title.orEmpty()
     return when (line.kind) {
+        "document_added", "document_edited", "document_removed" ->
+            if (byMe) words("event.${line.kind}.you", arrayOf(document)) else words("event.${line.kind}", arrayOf(who, document))
         "table_added", "table_removed" ->
             if (byMe) words("event.${line.kind}.you", arrayOf(title)) else words("event.${line.kind}", arrayOf(who, title))
         "joined", "removed" -> when {

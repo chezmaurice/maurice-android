@@ -220,6 +220,7 @@ fun AnswerCards(
             "media" -> MediaCard(block.data, serverUrl, accent)
             "fact" -> FactCard(block.data, accent, decideFact)
             "review" -> ReviewCard(block.data)
+            "document" -> DocumentCardView(block.data)
         }
     }
 }
