@@ -33,6 +33,8 @@
 "document.refused.ai_consent" = "Du hast dem KI-Anbieter dieses Gesprächs nicht zugestimmt: Was hier steht, wird von ihm gelesen, deshalb kannst du nicht in das Dokument schreiben.";
 "document.refused.forbidden" = "Das kann nur, wer das Dokument erstellt oder das Gespräch eröffnet hat.";
 "document.refused.too_long" = "Das Dokument ist zu lang.";
+"document.refused.hold_lost" = "Du hältst das Dokument nicht mehr: Jemand anderes bearbeitet es. Dein Text ist noch da; kopiere, was du brauchst, bevor du abbrichst.";
+"document.refused.read_only" = "Dieses Gespräch kann nur gelesen werden.";
 "event.document_added" = "%@ hat das Dokument « %@ » hinzugefügt";
 "event.document_added.you" = "Du hast das Dokument « %@ » hinzugefügt";
 "event.document_edited" = "%@ hat « %@ » von Hand geändert";

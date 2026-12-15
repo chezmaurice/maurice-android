@@ -274,7 +274,7 @@ class DocumentsSceneTest {
 
     @Test fun everyLanguageHasTheDocumentsWords() {
         val english = table("en").filterKeys { it.startsWith("document.") || it.startsWith("event.document_") }
-        assertEquals(35, english.size)
+        assertEquals(37, english.size)
         fun holes(text: String) = Regex("%(@|ld)").findAll(text).map { it.value }.toList()
         for (language in listOf("fr", "de", "es", "it", "nl", "pt")) {
             val words = table(language)

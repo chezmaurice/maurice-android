@@ -63,6 +63,8 @@
 "document.refused.ai_consent" = "You have not agreed to this conversation's AI provider: what is written here is read by it, so you cannot write in the document.";
 "document.refused.forbidden" = "Only whoever made the document or opened the conversation can do that.";
 "document.refused.too_long" = "The document is too long.";
+"document.refused.hold_lost" = "You no longer hold the document: someone else is changing it. Your text is still here; copy what you need before cancelling.";
+"document.refused.read_only" = "This conversation can only be read.";
 "event.document_added" = "%@ added the document « %@ »";
 "event.document_added.you" = "You added the document « %@ »";
 "event.document_edited" = "%@ changed « %@ » by hand";

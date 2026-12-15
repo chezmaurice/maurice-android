@@ -33,6 +33,8 @@
 "document.refused.ai_consent" = "Je hebt de AI-aanbieder van dit gesprek niet aanvaard: wat hier staat wordt door die aanbieder gelezen, dus je kunt niet in het document schrijven.";
 "document.refused.forbidden" = "Alleen wie het document maakte of het gesprek opende kan dat.";
 "document.refused.too_long" = "Het document is te lang.";
+"document.refused.hold_lost" = "Je houdt het document niet meer vast: iemand anders past het aan. Je tekst staat er nog; kopieer wat je nodig hebt voordat je annuleert.";
+"document.refused.read_only" = "Dit gesprek kan alleen worden gelezen.";
 "event.document_added" = "%@ voegde het document « %@ » toe";
 "event.document_added.you" = "Je voegde het document « %@ » toe";
 "event.document_edited" = "%@ wijzigde « %@ » met de hand";
