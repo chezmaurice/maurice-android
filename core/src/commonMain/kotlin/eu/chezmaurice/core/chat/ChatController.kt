@@ -6,6 +6,9 @@ import eu.chezmaurice.core.model.Message
 import eu.chezmaurice.core.model.Participant
 import eu.chezmaurice.core.model.SearchHit
 import eu.chezmaurice.core.model.TurnUsage
+import eu.chezmaurice.core.model.told
+import eu.chezmaurice.core.model.without
+import eu.chezmaurice.core.model.written
 import eu.chezmaurice.core.net.ApiClient
 import eu.chezmaurice.core.net.ApiError
 import kotlinx.coroutines.CancellationException
@@ -61,6 +64,14 @@ data class ChatState(
     val lines: List<eu.chezmaurice.core.model.RoomLine> = emptyList(),
     /** The room's table as its socket last told it — the composer follows it. Null until the socket says something. */
     val table: List<eu.chezmaurice.core.model.TableEntry>? = null,
+    /**
+     * The documents written beside the open conversation, without their text.
+     * Null when the household's server knows nothing of documents (or has not
+     * answered yet): nothing of them shows.
+     */
+    val documents: List<eu.chezmaurice.core.model.ConversationDocument>? = null,
+    /** The document open beside the thread, when one is. */
+    val shownDocumentId: String? = null,
     val loadingMessages: Boolean = false,
     /**
      * A turn is running: the composer offers ⏹. What it writes is not here
@@ -336,6 +347,8 @@ class ChatController(
             is RoomEvent.Summoned -> if (event.by != memberId) _state.update { it.copy(othersSummoned = true) }
             is RoomEvent.Line -> _state.update { s -> if (s.lines.any { it.id == event.line.id }) s else s.copy(lines = s.lines + event.line) }
             is RoomEvent.Table -> _state.update { it.copy(table = event.table) }
+            is RoomEvent.Document -> _state.update { it.copy(documents = it.documents.told(event.document)) }
+            is RoomEvent.DocumentRemoved -> _state.update { it.copy(documents = it.documents.without(event.id)) }
             is RoomEvent.NewMessage -> {
                 val m = event.message
                 // Our own turn's reply comes on the socket before `done`: the
@@ -351,6 +364,38 @@ class ChatController(
                     s.copy(messages = messages, othersSummoned = if (m.isAssistant) false else s.othersSummoned)
                 }
             }
+        }
+    }
+
+    // ── Documents ──────────────────────────────────────────
+
+    /** Open a document of the conversation beside the thread, or close the one open (null). */
+    fun showDocument(id: String?) = _state.update { it.copy(shownDocumentId = id) }
+
+    /**
+     * The document [documentId] of the conversation on screen, for its panel:
+     * what it learns from the server (a save, who holds it, that it is gone)
+     * is told to the conversation's list. Null on a blank page.
+     */
+    fun documentSession(documentId: String): DocumentSession? {
+        val conversationId = _state.value.activeId ?: return null
+        return DocumentSession(
+            api.documents, conversationId, documentId, scope,
+            onChanged = { changed ->
+                _state.update { s -> if (s.activeId == conversationId) s.copy(documents = s.documents.told(changed.copy(content = null))) else s }
+            },
+            onGone = { gone ->
+                _state.update { s -> if (s.activeId == conversationId) s.copy(documents = s.documents.without(gone)) else s }
+            },
+        )
+    }
+
+    /** What a turn's cards say of the documents Maurice wrote in (`tool_data`, card "document"). */
+    private fun wrote(conversationId: String, blocks: List<DataBlock>) {
+        if (blocks.none { it.cardKind == "document" }) return
+        _state.update { s ->
+            if (s.activeId != conversationId) s
+            else s.copy(documents = blocks.fold(s.documents) { known, block -> known.written(block.data) })
         }
     }
 
@@ -422,7 +467,7 @@ class ChatController(
         if (_state.value.activeId == id && _state.value.messages.isNotEmpty()) return
         turn?.cancel()
         clearTurn()
-        _state.update { it.copy(activeId = id, armedMauriceId = null, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, error = null, othersSummoned = false, loadingMessages = true, activeEntry = null) }
+        _state.update { it.copy(activeId = id, armedMauriceId = null, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, documents = null, shownDocumentId = null, error = null, othersSummoned = false, loadingMessages = true, activeEntry = null) }
         watchRoom(id)
         scope.launch {
             report { reload(id) }
@@ -447,7 +492,7 @@ class ChatController(
     fun startNew(mauriceId: String? = null) {
         turn?.cancel()
         clearTurn()
-        _state.update { it.copy(activeId = null, armedMauriceId = mauriceId, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, error = null, othersSummoned = false, activeEntry = null) }
+        _state.update { it.copy(activeId = null, armedMauriceId = mauriceId, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, documents = null, shownDocumentId = null, error = null, othersSummoned = false, activeEntry = null) }
         watchRoom(null)
     }
 
@@ -638,7 +683,7 @@ class ChatController(
         if (next == null) { startNew(); return }
         turn?.cancel()
         clearTurn()
-        _state.update { it.copy(activeId = next, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, othersSummoned = false, activeEntry = null) }
+        _state.update { it.copy(activeId = next, messages = emptyList(), participants = emptyList(), lines = emptyList(), table = null, documents = null, shownDocumentId = null, othersSummoned = false, activeEntry = null) }
         watchRoom(next)
         scope.launch { report { reload(next) } }
     }
@@ -652,6 +697,8 @@ class ChatController(
                 s.copy(
                     messages = thread, participants = detail.participants, activeEntry = detail.entry,
                     lines = detail.events ?: s.lines,
+                    // What the socket said while the answer was on its way is newer than the answer.
+                    documents = detail.documents?.map { read -> s.documents?.firstOrNull { it.id == read.id && it.version > read.version } ?: read },
                     conversations = s.conversations.map { if (it.id == id) it.copy(entryRef = detail.entry?.ref) else it },
                     receivedFrom = if (detail.readOnly == true) s.receivedFrom + (id to (detail.importedFrom ?: "")) else s.receivedFrom - id,
                 )
@@ -886,6 +933,9 @@ class ChatController(
                     // A word from the server about this turn: it holds the question.
                     if (!sawAnything && unsent?.conversationId == id) unsent = null
                     sawAnything = true
+                    // Maurice wrote in a document: the list follows at once.
+                    if (event is TurnEvent.ToolData) wrote(id, listOf(event.block))
+                    if (event is TurnEvent.Resume) wrote(id, event.data)
                     apply(event)
                     if (event is TurnEvent.Resume && event.finished) resumedFinished = true
                     if (event.isTerminal) terminal = event
