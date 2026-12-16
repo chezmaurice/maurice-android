@@ -48,6 +48,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -96,9 +100,19 @@ fun ConversationList(
     onOpenGarden: (String) -> Unit = {},
     /** On a touch screen a row's menu is a long press; with a pointer it keeps its ⋯. */
     touch: Boolean = true,
+    /** The list read again from the household, asked by hand; over when it returns. */
+    onRefresh: (suspend () -> Unit)? = null,
 ) {
     val theme = LocalMauriceTheme.current
     val listState = rememberLazyListState()
+    val refreshScope = androidx.compose.runtime.rememberCoroutineScope()
+    var refreshing by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val refresh: () -> Unit = {
+        if (onRefresh != null && !refreshing) {
+            refreshing = true
+            refreshScope.launch { try { onRefresh() } finally { refreshing = false } }
+        }
+    }
     val nearEnd by remember {
         derivedStateOf {
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
@@ -127,6 +141,8 @@ fun ConversationList(
                     }
                 }
             }
+            // With a pointer nothing is pulled: a small round arrow reads the list again (the Mac's, on iOS).
+            if (!touch && onRefresh != null) RefreshArrow(refreshing, refresh)
             // The member's domains and companions; a badge for proposals not yet seen.
             // Not when the app holds Carnet: they are in its menu (iOS, 7 December 2026).
             if (domainStore != null && !eu.chezmaurice.maurice.sections.AppSections.holdsCarnet) Box(Modifier.padding(start = 8.dp)) {
@@ -150,11 +166,17 @@ fun ConversationList(
                 fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 0.8.sp, color = theme.inkMute,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
             )
-            LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp)) {
-                items(state.conversations, key = { it.id }) { conversation ->
-                    ConversationRow(conversation, domains.row(conversation.mauriceId), selected = conversation.id == state.activeId, touch = touch, onOpen = { onOpen(conversation.id) }, onDelete = { onDelete(conversation.id) })
+            val rows: @Composable (Modifier) -> Unit = { m ->
+                LazyColumn(state = listState, modifier = m, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp)) {
+                    items(state.conversations, key = { it.id }) { conversation ->
+                        ConversationRow(conversation, domains.row(conversation.mauriceId), selected = conversation.id == state.activeId, touch = touch, onOpen = { onOpen(conversation.id) }, onDelete = { onDelete(conversation.id) })
+                    }
                 }
             }
+            // Pulled down on a touch screen, the list is read again from the household.
+            if (touch && onRefresh != null) {
+                androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = refresh, modifier = Modifier.weight(1f)) { rows(Modifier.fillMaxSize()) }
+            } else rows(Modifier.weight(1f))
         }
         // Three controls under the list: the member (who is here, and the way to
         // Settings), the search, a new conversation.
@@ -173,6 +195,22 @@ fun ConversationList(
                 contentAlignment = Alignment.Center,
             ) { Icon(DomainGlyphs.of("square.and.pencil"), L("sidebar.new_conversation"), tint = theme.bg, modifier = Modifier.size(20.dp)) }
         }
+    }
+}
+
+/** The list read again by hand, with a pointer: discreet, turning while it reads. */
+@Composable
+private fun RefreshArrow(refreshing: Boolean, onClick: () -> Unit) {
+    val theme = LocalMauriceTheme.current
+    val turn = if (refreshing) {
+        val spin = androidx.compose.animation.core.rememberInfiniteTransition()
+        spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.LinearEasing))).value
+    } else 0f
+    Box(
+        Modifier.width(24.dp).height(CONTROL).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).accessibilityLabel(L("sidebar.refresh")),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(DomainGlyphs.of("arrow.clockwise"), null, tint = theme.inkMute, modifier = Modifier.size(13.dp).graphicsLayer { rotationZ = turn })
     }
 }
 
