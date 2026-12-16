@@ -216,11 +216,14 @@ class ChatControllerTest {
         val controller = ChatController(ChatApi(ApiClient("https://maison.test", "t", http)), scope, "u1", revealTimeoutMillis = 0)
         controller.open("c1")
         controller.settle()
-        turnPolls = 0
+        // Opening re-attaches once on its own; let that happen before counting.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (turnPolls < 1) kotlinx.coroutines.delay(10) } }
+        controller.settle()
+        val before = turnPolls
         controller.send("Salut")
         controller.settle()
         assertNull(controller.state.value.error)
-        assertEquals(1, turnPolls, "one re-attach, then the turn is over")
+        assertEquals(before + 1, turnPolls, "one re-attach, then the turn is over")
     }
 
     /** The × on the held entry's tile (maurice 13597ba): DELETE …/entry, then held from nothing. */
