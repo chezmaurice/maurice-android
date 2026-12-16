@@ -154,6 +154,8 @@ class ChatController(
     private val revealTimeoutMillis: Long = 10_000,
     /** For the live sockets; null in tests and previews, which have none. */
     private val client: ApiClient? = null,
+    /** How long a change of the list made elsewhere waits before the list is read again: a burst is read once. */
+    private val listReloadMillis: Long = 400,
 ) {
     /**
      * Called with a conversation created from a blank page, before its first
@@ -321,8 +323,43 @@ class ChatController(
         setSuggestionCounts(id, counts.pending, counts.kept)
     }
 
-    private fun onUserEvent(event: UserEvent) {
+    /** The pending re-read of the list after a change made elsewhere. */
+    private var listReload: Job? = null
+
+    /** Re-read the list a moment from now, once for a burst of changes. */
+    private fun reloadListSoon() {
+        listReload?.cancel()
+        listReload = scope.launch {
+            delay(listReloadMillis)
+            runCatching { api.conversations(pageSize) }.onSuccess { page ->
+                _state.update { s ->
+                    // The older ones already paged in stay, so a list scrolled far
+                    // down is not cut back to its first page under the reader. A
+                    // page that is not full is the whole list.
+                    val fresh = page.map { it.id }.toSet()
+                    val older = if (page.size >= pageSize) s.conversations.filterNot { it.id in fresh } else emptyList()
+                    // What this device knows and the list does not say: unread here stays unread.
+                    val unread = s.conversations.filter { it.unread == true }.map { it.id }.toSet()
+                    s.copy(conversations = page.map { if (it.id in unread) it.copy(unread = true) else it } + older, hasMore = if (older.isEmpty()) page.size >= pageSize else s.hasMore)
+                }
+            }
+        }
+    }
+
+    internal fun onUserEvent(event: UserEvent) {
+        if (event is UserEvent.ListChanged) {
+            // This device hears its own changes too, and already shows them.
+            if (event.change == "deleted" || event.change == "left") {
+                if (_state.value.conversations.none { it.id == event.conversationId }) return
+                scope.launch {
+                    if (_state.value.activeId == event.conversationId) stopAndWait()
+                    dropRoom(event.conversationId)
+                }
+            } else reloadListSoon()
+            return
+        }
         val id = when (event) {
+            is UserEvent.ListChanged -> return
             is UserEvent.Added -> event.conversationId
             is UserEvent.Opened -> event.conversationId
             is UserEvent.Activity -> event.conversationId
@@ -536,6 +573,9 @@ class ChatController(
             fail(e); false
         }
     }
+
+    /** The list read again from the household, asked by hand: over when it returns. */
+    suspend fun refreshByHand() { loadConversations().join() }
 
     /** Read the first page again — after an adoption bound conversations to a new domain. */
     fun refreshConversations() = scope.launch { refreshList() }

@@ -1118,6 +1118,7 @@
       "sidebar.delete" : "Löschen",
       "sidebar.new_conversation" : "Neue Unterhaltung",
       "sidebar.opened_by_maurice" : "Von Maurice eröffnet",
+      "sidebar.refresh" : "Liste aktualisieren",
       "sidebar.search" : "Suchen",
       "sidebar.search_clear" : "Suche löschen",
       "sidebar.search_none" : "Keine Treffer.",
@@ -2412,6 +2413,7 @@
       "sidebar.delete" : "Delete",
       "sidebar.new_conversation" : "New conversation",
       "sidebar.opened_by_maurice" : "Opened by Maurice",
+      "sidebar.refresh" : "Refresh the list",
       "sidebar.search" : "Search",
       "sidebar.search_clear" : "Clear search",
       "sidebar.search_none" : "Nothing matches.",
@@ -3706,6 +3708,7 @@
       "sidebar.delete" : "Eliminar",
       "sidebar.new_conversation" : "Nueva conversación",
       "sidebar.opened_by_maurice" : "Abierta por Maurice",
+      "sidebar.refresh" : "Actualizar la lista",
       "sidebar.search" : "Buscar",
       "sidebar.search_clear" : "Borrar búsqueda",
       "sidebar.search_none" : "Sin resultados.",
@@ -5000,6 +5003,7 @@
       "sidebar.delete" : "Supprimer",
       "sidebar.new_conversation" : "Nouvelle conversation",
       "sidebar.opened_by_maurice" : "Ouverte par Maurice",
+      "sidebar.refresh" : "Actualiser la liste",
       "sidebar.search" : "Rechercher",
       "sidebar.search_clear" : "Effacer la recherche",
       "sidebar.search_none" : "Aucun résultat.",
@@ -6294,6 +6298,7 @@
       "sidebar.delete" : "Elimina",
       "sidebar.new_conversation" : "Nuova conversazione",
       "sidebar.opened_by_maurice" : "Aperta da Maurice",
+      "sidebar.refresh" : "Aggiorna l’elenco",
       "sidebar.search" : "Cerca",
       "sidebar.search_clear" : "Cancella ricerca",
       "sidebar.search_none" : "Nessun risultato.",
@@ -7588,6 +7593,7 @@
       "sidebar.delete" : "Verwijderen",
       "sidebar.new_conversation" : "Nieuw gesprek",
       "sidebar.opened_by_maurice" : "Geopend door Maurice",
+      "sidebar.refresh" : "Lijst vernieuwen",
       "sidebar.search" : "Zoeken",
       "sidebar.search_clear" : "Zoekopdracht wissen",
       "sidebar.search_none" : "Niets gevonden.",
@@ -8882,6 +8888,7 @@
       "sidebar.delete" : "Eliminar",
       "sidebar.new_conversation" : "Nova conversa",
       "sidebar.opened_by_maurice" : "Aberta por Maurice",
+      "sidebar.refresh" : "Atualizar a lista",
       "sidebar.search" : "Pesquisar",
       "sidebar.search_clear" : "Limpar pesquisa",
       "sidebar.search_none" : "Sem resultados.",
@@ -9061,7 +9068,7 @@
     }
   },
   "source" : {
-    "commit" : "bea0b3a",
+    "commit" : "b77550c",
     "repo" : "maurice"
   }
 }

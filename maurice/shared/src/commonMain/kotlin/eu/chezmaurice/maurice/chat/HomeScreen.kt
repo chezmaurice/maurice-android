@@ -334,6 +334,7 @@ fun HomeLayout(
                 onSearch = controller::search,
                 modifier = modifier,
                 touch = !wide,
+                onRefresh = controller::refreshByHand,
             )
         }
         val chat = @Composable { modifier: Modifier ->

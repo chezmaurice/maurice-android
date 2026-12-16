@@ -28,6 +28,12 @@ sealed interface UserEvent {
     data class Activity(val conversationId: String, val title: String?, val author: String?, val preview: String?) : UserEvent
     /** Carnet suggestions pending in a conversation. */
     data class Suggestions(val conversationId: String, val count: Int, val kept: Int) : UserEvent
+    /**
+     * The list moved on another of the member's devices, or in a room they
+     * are in: `change` is "created", "renamed", "deleted" or "left". The
+     * device that made the change hears it too.
+     */
+    data class ListChanged(val conversationId: String, val change: String) : UserEvent
 }
 
 /** What a conversation's socket (`/api/conversations/{id}/ws`) says. */
@@ -56,6 +62,8 @@ private data class RawSocketEvent(
     val preview: String? = null,
     val count: Int = 0,
     val kept: Int = 0,
+    /** `conversations_changed`: what happened to the conversation. */
+    val change: String? = null,
     val message: Message? = null,
     val participants: List<Participant>? = null,
     val event: eu.chezmaurice.core.model.RoomLine? = null,
@@ -73,6 +81,7 @@ internal fun parseUserEvent(text: String): UserEvent? {
         "conversation_opened" -> UserEvent.Opened(id, raw.title, raw.author, raw.preview)
         "activity" -> UserEvent.Activity(id, raw.title, raw.author, raw.preview)
         "suggestions" -> UserEvent.Suggestions(id, raw.count, raw.kept)
+        "conversations_changed" -> UserEvent.ListChanged(id, raw.change.orEmpty())
         else -> null
     }
 }
