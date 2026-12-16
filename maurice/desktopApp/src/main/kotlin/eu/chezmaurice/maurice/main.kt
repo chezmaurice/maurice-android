@@ -1,6 +1,8 @@
 package eu.chezmaurice.maurice
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -26,7 +28,7 @@ private fun desktopDevice(): DeviceInfo? {
         os.startsWith("Linux") -> "Linux"
         else -> return null
     }
-    return DeviceInfo(platform = platform, model = null, osVersion = System.getProperty("os.version"), app = "maurice", appVersion = null)
+    return DeviceInfo(platform = platform, model = null, osVersion = System.getProperty("os.version"), app = "maurice", appVersion = System.getProperty("maurice.version"))
 }
 
 fun main() {
@@ -53,6 +55,13 @@ fun main() {
                 window.addWindowFocusListener(object : java.awt.event.WindowAdapter() {
                     override fun windowGainedFocus(e: java.awt.event.WindowEvent?) = session.applyShared()
                 })
+            }
+            // The title bar follows the look the member chose.
+            val prefs by session.prefs.collectAsState()
+            val theme = eu.chezmaurice.ui.themeFor(prefs.palette)
+            androidx.compose.runtime.LaunchedEffect(window, theme) {
+                val answers = TitleBar.apply(window, theme)
+                if (System.getenv("MAURICE_SMOKE") != null) println("smoke: title bar $answers")
             }
             MauriceApp(session)
         }

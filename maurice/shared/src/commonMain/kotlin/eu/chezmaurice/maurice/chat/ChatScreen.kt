@@ -1175,8 +1175,14 @@ private fun Composer(
                 Box {
                     var menu by remember { mutableStateOf(false) }
                     // Whether there is an image to paste is read as the menu opens.
-                    IconButton(onClick = { clipboardHasImage = imageClipboard.hasImage(); menu = true }, enabled = !recording && !streaming, modifier = Modifier.size(CONTROL).control()) {
-                        Icon(Icons.Default.Add, L("composer.add"), tint = theme.inkSoft)
+                    // A Box, not an IconButton: that one is drawn 48 dp wide whatever size it is given,
+                    // and its round spilled over its neighbour's.
+                    val canAdd = !recording && !streaming
+                    Box(
+                        Modifier.size(CONTROL).control().clickable(enabled = canAdd, role = androidx.compose.ui.semantics.Role.Button) { clipboardHasImage = imageClipboard.hasImage(); menu = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.Add, L("composer.add"), tint = theme.inkSoft.copy(alpha = if (canAdd) 1f else 0.38f))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (camera != null) DropdownMenuItem(
@@ -1209,7 +1215,10 @@ private fun Composer(
                     }
                 }
                 // Once context is attached, the suitcase shows it and opens the tray.
-                if (hasContext) IconButton(onClick = onToggleTray, modifier = Modifier.size(34.dp).control()) {
+                if (hasContext) Box(
+                    Modifier.size(CONTROL).control().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onToggleTray),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(DomainGlyphs.of("suitcase"), L("chat.review_context"), tint = if (trayOpen) legible(accent, theme.isDark) else theme.inkSoft, modifier = Modifier.size(20.dp))
                 }
                 // The pill takes the room the buttons leave and shortens its name: in a room

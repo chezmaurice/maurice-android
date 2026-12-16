@@ -26,8 +26,20 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
 
+      - uses: oven-sh/setup-bun@v2
+
+      # The parity tests talk to the fake household over HTTP (parity/README.md).
+      # It is started in the step that needs it: on Windows a background
+      # process does not outlive its step.
       - name: Tests (core, screens)
-        run: ./gradlew --console=plain :core:jvmTest :maurice:shared:jvmTest
+        shell: bash
+        run: |
+          bun parity/server/fake-household.ts > fake-household.log 2>&1 &
+          for _ in $(seq 1 50); do
+            curl -sf http://127.0.0.1:47800/__parity/log > /dev/null && break
+            sleep 0.2
+          done
+          ./gradlew --console=plain :core:jvmTest :maurice:shared:jvmTest
 
       - name: Installer
         run: ./gradlew --console=plain :maurice:desktopApp:packageDistributionForCurrentOS
