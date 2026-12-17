@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.LaunchedEffect
 import eu.chezmaurice.carnet.platform.Offline
-import eu.chezmaurice.carnet.platform.forgetMember
+import eu.chezmaurice.carnet.platform.forgetsCarnetOfThoseWhoLeave
 import eu.chezmaurice.carnet.platform.migrateLegacyOffline
 import eu.chezmaurice.carnet.platform.offlineKey
 import androidx.compose.runtime.key
@@ -143,7 +143,7 @@ object CarnetRouter {
 @Composable
 fun CarnetApp(session: Session) {
     // A member who leaves the device takes what was kept for them.
-    remember(session) { session.onMemberGone = { h, m -> forgetMember("$h#$m") } }
+    remember(session) { session.forgetsCarnetOfThoseWhoLeave() }
     eu.chezmaurice.maurice.onboarding.InvitationLinks.Handle(session)
     eu.chezmaurice.maurice.HouseholdImageLoader(session)
     eu.chezmaurice.maurice.onboarding.HouseholdsRefresh(session)
@@ -209,8 +209,7 @@ val LocalSectionBar = staticCompositionLocalOf<(@Composable () -> Unit)?> { null
  */
 @Composable
 fun CarnetSection(session: Session, household: eu.chezmaurice.core.model.Household, member: eu.chezmaurice.core.model.Member, host: SectionActions?, bar: (@Composable () -> Unit)?) {
-    // A member who leaves the device takes what was kept for them.
-    remember(session) { session.onMemberGone = { h, m -> forgetMember("$h#$m") } }
+    // A member who leaves the device takes what was kept for them: the app said so when it started.
     val api = remember { session.api() } ?: return
     val nav = remember { "${household.id}#${member.id}".let { migrateLegacyOffline(it); Navigator(it) } }
     // In the Maurice app, the member's answer about the AI providers is the app's: asked there, read here.

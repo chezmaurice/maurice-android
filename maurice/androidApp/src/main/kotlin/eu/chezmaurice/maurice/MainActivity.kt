@@ -16,6 +16,7 @@ import eu.chezmaurice.maurice.chat.OpenTarget
 import eu.chezmaurice.core.store.AndroidKeyValueStore
 import eu.chezmaurice.carnet.CarnetInMaurice
 import eu.chezmaurice.carnet.platform.Offline
+import eu.chezmaurice.carnet.platform.forgetsCarnetOfThoseWhoLeave
 import eu.chezmaurice.core.push.householdToSwitchTo
 import eu.chezmaurice.maurice.sections.AppSections
 
@@ -27,7 +28,11 @@ class MauriceApplication : Application() {
         val store = AndroidKeyValueStore(this, "maurice")
         eu.chezmaurice.maurice.chat.FreshInstallDefaults.applyOnce(store)
         // Carnet is a section of the app: a push about an entry comes here too.
-        Session(store, prefix = "maurice", device = deviceInfo(), shared = pairings).also { it.showsEntries = true }
+        Session(store, prefix = "maurice", device = deviceInfo(), shared = pairings).also {
+            it.showsEntries = true
+            // Whoever leaves the device takes what Carnet kept for them, the section opened or not.
+            it.forgetsCarnetOfThoseWhoLeave()
+        }
     }
 
     override fun onCreate() {

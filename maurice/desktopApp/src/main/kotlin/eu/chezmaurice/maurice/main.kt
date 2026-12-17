@@ -1,5 +1,6 @@
 package eu.chezmaurice.maurice
 
+import eu.chezmaurice.carnet.platform.forgetsCarnetOfThoseWhoLeave
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,6 +39,8 @@ fun main() {
     val session = Session(store, prefix = "maurice", device = desktopDevice(), shared = FilePairings())
     // Carnet, a section of the app since 7 December 2026.
     eu.chezmaurice.maurice.sections.AppSections.carnet = eu.chezmaurice.carnet.CarnetInMaurice
+    // Whoever leaves the device takes what Carnet kept for them, the section opened or not.
+    session.forgetsCarnetOfThoseWhoLeave()
     // CI: open the real window, draw for a few seconds, leave with 0. Proves the
     // app starts on that system (AWT, Skia, fonts), which a test scene cannot.
     if (System.getenv("MAURICE_SMOKE") != null) {
