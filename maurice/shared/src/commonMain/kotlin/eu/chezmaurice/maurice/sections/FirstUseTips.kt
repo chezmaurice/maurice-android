@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,14 @@ enum class FirstUseTip(val id: String) {
 val LocalTipStore = staticCompositionLocalOf<KeyValueStore?> { null }
 
 /**
+ * Nothing covers the home screen: the question of consent to the AI providers
+ * is answered or not asked, Settings are closed. A tip waits for it — one that
+ * came out over the consent screen was counted as said and never read (iOS,
+ * maurice-ios#4).
+ */
+val LocalHomeClear = compositionLocalOf { true }
+
+/**
  * A first-use tip attached to what is drawn just before it, in the same
  * box: shown once per member on this device, the first time [isActive]
  * holds — what the tip is about is on screen, and nothing is in its way.
@@ -75,17 +84,19 @@ val LocalTipStore = staticCompositionLocalOf<KeyValueStore?> { null }
 fun FirstUseTipBubble(tip: FirstUseTip, isActive: Boolean, above: Boolean) {
     val store = LocalTipStore.current ?: return
     val member = LocalMemberId.current.ifEmpty { return }
+    val clear = LocalHomeClear.current
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(isActive) {
-        if (!isActive || tip.seen(store, member)) return@LaunchedEffect
+    LaunchedEffect(isActive, clear) {
+        if (!isActive || !clear || tip.seen(store, member)) return@LaunchedEffect
         // Let the screen settle (a loader, a sheet leaving) first.
         delay(1_000)
         if (tip.seen(store, member)) return@LaunchedEffect
-        // Said once, whether it is read to the end or not.
+        // Said once, whether it is read to the end or not — counted when it shows, not before.
         tip.markSeen(store, member)
         shown = true
     }
-    if (!shown) return
+    // Covered while it shows: it steps back, and is there again once the way is clear.
+    if (!shown || !clear) return
     val theme = LocalMauriceTheme.current
     val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
     Popup(popupPositionProvider = remember(above, gap) { TipPosition(above, gap) }, onDismissRequest = { shown = false }, properties = PopupProperties(focusable = true)) {

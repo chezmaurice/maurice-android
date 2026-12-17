@@ -211,6 +211,9 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         LocalAiConsent provides consent,
         eu.chezmaurice.maurice.composer.LocalMemberId provides member.id,
         eu.chezmaurice.maurice.sections.LocalTipStore provides session.store,
+        // The consent question comes with the server's answer, a moment after the home screen.
+        eu.chezmaurice.maurice.sections.LocalHomeClear provides
+            ((consentState.loaded || consentState.unsupported) && !consentState.showsQuestion && !showSettings),
         LocalBudget provides budget,
         LocalOpenBudget provides openBudget,
         LocalAppLanguage provides appLanguage(session),
