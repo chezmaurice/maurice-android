@@ -309,4 +309,66 @@ class ChatThreadSceneTest {
             }
         }
     }
+
+    /**
+     * The reply row gets shorter under its pinned question — its activity
+     * line gives way to its first words — while the room under it is still
+     * counted for the taller one: the question is back on its line at once.
+     */
+    @Test fun `a reply that gets shorter leaves its question on top`() {
+        val t = Thread0(); history(t)
+        val scroll = opened()
+        drive(t, scroll) { d ->
+            d.render(200)
+            scroll.sent()
+            t.messages += message("q", mine = true, height = 60, t)
+            t.live = true
+            t.liveHeight = 110
+            d.render(1000)
+            near(8f, t.tops["q"], "the question pinned")
+            for (h in listOf(80, 40, 140, 90, 300)) {
+                t.liveHeight = h
+                // The room under the turn is counted from the layout: two frames at most.
+                d.render(48)
+                repeat(6) {
+                    d.render(16)
+                    near(8f, t.tops["q"], "the question under a reply $h tall")
+                }
+            }
+        }
+    }
+
+    /**
+     * The text of a reply being written stays on screen while its next
+     * fragment is parsed: its height never falls back between two fragments,
+     * which made the thread jump at each one, then flash (Windows, 17 December 2026).
+     */
+    @Test fun `a reply being written never loses its height between two fragments`() {
+        val paragraph = "Le stationnement du quartier a changé depuis les travaux, et **plusieurs riverains** s'en plaignent le soir.\n\n"
+        val reply = "## Ce que je propose\n\n" + paragraph.repeat(3) + "1. Écrire à la mairie ;\n2. Réunir les voisins.\n\n" + paragraph.repeat(3)
+        var text by mutableStateOf("")
+        var height = 0
+        var time = 0L
+        ImageComposeScene(width = 600, height = 2000, density = Density(1f)) {
+            CompositionLocalProvider(LocalStrings provides Strings(emptyMap())) {
+                MauriceThemeProvider("cream") {
+                    Box(Modifier.fillMaxWidth().onGloballyPositioned { height = it.size.height }) { ReplyText(text, "https://maison.test") }
+                }
+            }
+        }.use { s ->
+            fun frame() { Thread.sleep(8); time += 16_000_000L; s.render(time) }
+            var tallest = 0
+            var sent = 0
+            while (sent < reply.length) {
+                sent = minOf(reply.length, sent + 30)
+                text = reply.take(sent)
+                repeat(4) {
+                    frame()
+                    assertTrue(height >= tallest - 40, "the reply fell from $tallest to $height px at ${sent} characters")
+                    tallest = maxOf(tallest, height)
+                }
+            }
+            assertTrue(tallest > 400, "the reply was laid out: $tallest px")
+        }
+    }
 }
