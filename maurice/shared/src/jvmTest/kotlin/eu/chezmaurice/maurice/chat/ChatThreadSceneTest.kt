@@ -277,4 +277,36 @@ class ChatThreadSceneTest {
             near(viewport - 16f - 300f, t.tops["other"], "the new message at the end")
         }
     }
+
+    /**
+     * A reply followed to its end, growing as it does on screen — a line at a
+     * time, a paragraph, a card: no frame shows the new text under the fold,
+     * to jump up at the next (Windows, 17 December 2026: "it scrolls in jerks").
+     */
+    @Test fun `a followed reply never shows a line under the fold`() {
+        for ((name, step, every) in listOf(Triple("lines", 22, 3), Triple("paragraphs", 140, 8), Triple("a card", 500, 20))) {
+            val t = Thread0(); history(t)
+            val scroll = opened()
+            drive(t, scroll) { d ->
+                d.render(200)
+                scroll.sent()
+                t.messages += message("q", mine = true, height = 60, t)
+                t.live = true
+                t.liveHeight = 1500
+                d.render(1000)
+                var turns = 0
+                while (scroll.holding && turns++ < 80) d.wheel(3f)
+                assertTrue(scroll.follows, "$name: followed")
+                d.render(100)
+                repeat(120) { frame ->
+                    if (frame % every == 0) t.liveHeight += step
+                    d.render(16)
+                    near(viewport - 16f, t.liveBottom, "$name: the end of the text at frame $frame")
+                }
+                // Up with the wheel: the thread is the reader's again.
+                repeat(4) { d.wheel(-3f) }
+                assertFalse(scroll.following, "$name: up stops the follow")
+            }
+        }
+    }
 }
