@@ -81,6 +81,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -867,7 +869,14 @@ private fun LiveReply(controller: ChatController, serverUrl: String) {
         }
     }
 
-    Column(COLUMN.padding(vertical = 10.dp)) {
+    // The row never gets shorter while it is written (its activity line gives way to its first
+    // words, a fragment reads as another kind of block): the thread would move with it.
+    var floor by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    Column(
+        Modifier.onSizeChanged { if (it.height > floor) floor = it.height }
+            .heightIn(min = with(density) { floor.toDp() }).then(COLUMN).padding(vertical = 10.dp),
+    ) {
         if (streaming.steps.isNotEmpty() || streaming.data.isNotEmpty()) {
             val running = streaming.finishedId == null
             TurnSummaryLine(streaming.steps, streaming.data, serverUrl, running = running, now = if (running) activityLabel(streaming) else null)

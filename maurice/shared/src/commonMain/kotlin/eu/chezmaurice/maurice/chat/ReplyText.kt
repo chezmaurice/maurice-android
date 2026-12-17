@@ -1,6 +1,8 @@
 package eu.chezmaurice.maurice.chat
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.mikepenz.markdown.model.rememberMarkdownState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -21,8 +23,11 @@ import eu.chezmaurice.ui.LocalMauriceTheme
 fun ReplyText(content: String, serverUrl: String, modifier: Modifier = Modifier) {
     val theme = LocalMauriceTheme.current
     val body = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, color = theme.ink)
+    // The text read before stays on screen while the next is parsed: a reply being written would
+    // otherwise be empty for the time of a frame at each fragment, and the thread jump with its height.
+    val prepared = remember(content, serverUrl) { prepare(content, serverUrl) }
     Markdown(
-        content = prepare(content, serverUrl),
+        markdownState = rememberMarkdownState(prepared, retainState = true),
         colors = markdownColor(text = theme.ink, codeBackground = theme.codeBg, inlineCodeBackground = theme.codeBg, dividerColor = theme.rule),
         typography = markdownTypography(
             text = body, paragraph = body,

@@ -220,6 +220,19 @@ internal fun ChatThread(
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo }.collect { info ->
             measure(info)
+            // A pinned question the member has not moved stays on its line: a reply that gets
+            // shorter (its activity line gives way to its first words) leaves the list too short
+            // for a frame, and the list would keep the place it fell back to.
+            if (scroll.holding && !scroll.scrolledSincePin && moving?.isActive != true && !listState.isScrollInProgress) {
+                pinnedIndex()?.let { index ->
+                    val question = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return@let
+                    val line = scroll.pinLine(question.offset.toFloat(), question.size.toFloat(), info.viewportSize.height.toFloat())
+                    if (abs(line - info.viewportStartOffset) > 1f) {
+                        val within = (line - question.offset - info.viewportStartOffset).toInt()
+                        if (within >= 0) listState.requestScrollToItem(index, within)
+                    }
+                }
+            }
             if (!scroll.follows || moving?.isActive == true || followJob?.isActive == true || listState.isScrollInProgress) return@collect
             val end = info.visibleItemsInfo.lastOrNull { it.key == END }
             if (info.totalItemsCount == 0) return@collect
