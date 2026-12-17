@@ -63,6 +63,9 @@ internal val PIN_AIR = 8.dp
 /** The thread's padding above its first message and under the end of its text. */
 internal val THREAD_PADDING = 16.dp
 
+/** Further than a reply grows between two frames: a move this long stops at the end of the list. */
+private const val FOLLOW_REACH = 100_000
+
 /** The last item: the end of the text, then the room kept under a pinned turn. */
 private const val END = "thread-end"
 
@@ -121,7 +124,9 @@ internal fun ChatThread(
         }
         tail = scroll.tail(currentConversation, viewport)
         scroll.bottomSeen(end != null && end.offset < bottom, viewport)
-        showDown = scroll.showsScrollToEnd
+        // Not while the end is followed: a line that lands is under the fold for the time of a
+        // measure, and the button would blink at each one.
+        showDown = scroll.showsScrollToEnd && !scroll.follows
     }
 
     /** Puts the end of the text (not of the room under it) at the bottom of the viewport. */
@@ -217,9 +222,22 @@ internal fun ChatThread(
             measure(info)
             if (!scroll.follows || moving?.isActive == true || followJob?.isActive == true || listState.isScrollInProgress) return@collect
             val end = info.visibleItemsInfo.lastOrNull { it.key == END }
-            if (end == null || end.offset > info.viewportEndOffset - info.afterContentPadding + 1) {
-                // From the next frame: never in the middle of the layout that asked for it.
-                followJob = scope.launch { withFrameNanos { }; if (scroll.follows) listState.toTextEnd(animated = false) }
+            if (info.totalItemsCount == 0) return@collect
+            val line = info.viewportEndOffset - info.afterContentPadding
+            // Asked of the list for its next measure, which comes before this frame is drawn: a line
+            // that lands is never shown under the fold first, to jump up a frame later. (A scroll made
+            // here would be made in the middle of the layout that asked for it, which Compose refuses.)
+            // Said from the first row on screen, moved up by what is missing.
+            fun moveUp(by: Int) = listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset + by)
+            when {
+                // The end is where it belongs.
+                end != null && end.offset <= line + 1 -> {}
+                // No room is kept under the text: its end is the end of the list, and the list stops there by itself.
+                tail == 0f -> moveUp(FOLLOW_REACH)
+                // Room is kept under it (a short reply under its question): by what is missing.
+                end != null -> moveUp(end.offset - line)
+                // From the next frame: the end has to be laid out to be placed.
+                else -> followJob = scope.launch { withFrameNanos { }; if (scroll.follows) listState.toTextEnd(animated = false) }
             }
         }
     }
