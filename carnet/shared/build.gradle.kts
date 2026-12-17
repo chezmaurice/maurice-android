@@ -48,6 +48,9 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
+            implementation(libs.ktor.client.content.negotiation)
         }
     }
 }
@@ -59,4 +62,13 @@ compose.resources {
 
 composeCompiler {
     stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
+}
+
+// The tests keep nothing in the home of whoever runs them: Carnet's offline
+// files (Offline.jvm.kt) are written under user.home.
+tasks.withType<Test>().configureEach {
+    val home = layout.buildDirectory.dir("test-home")
+    doFirst { home.get().asFile.mkdirs() }
+    systemProperty("user.home", home.get().asFile.absolutePath)
+    systemProperty("maurice.root", rootDir.absolutePath)
 }

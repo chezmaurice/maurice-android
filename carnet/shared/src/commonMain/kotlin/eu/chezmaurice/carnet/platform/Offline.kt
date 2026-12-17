@@ -1,5 +1,7 @@
 package eu.chezmaurice.carnet.platform
 
+import eu.chezmaurice.core.session.Session
+
 /**
  * What Carnet keeps to show offline (`ShelfCache` and its siblings): plain
  * files, one per purpose — a member's own under their prefix ([offlineKey]).
@@ -46,6 +48,16 @@ fun forgetMember(scope: String) {
     val kept = listOf("outbox", "book-outbox").associateWith { Offline.read(offlineKey(scope, it)) }
     Offline.deleteAll(memberPrefix(scope))
     for ((purpose, text) in kept) if (text != null) Offline.write(offlineKey(scope, purpose), text)
+}
+
+/**
+ * A member who leaves the device takes what Carnet kept for them. Said once,
+ * where the app starts and before any screen: in the Maurice app the Carnet
+ * section is built on its first visit only, and a member who signs out without
+ * having opened it leaves the device all the same.
+ */
+fun Session.forgetsCarnetOfThoseWhoLeave() {
+    onMemberGone = { householdId, memberId -> forgetMember("$householdId#$memberId") }
 }
 
 /**
