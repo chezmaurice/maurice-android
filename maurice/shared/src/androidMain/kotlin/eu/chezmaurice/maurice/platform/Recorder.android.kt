@@ -42,7 +42,9 @@ private class AndroidRecorder(private val context: Context) : Recorder {
     private var aacFile: File? = null
     @Volatile private var lastLevel = 0f
 
-    override fun start(onPcm: ((ByteArray) -> Unit)?): Boolean = if (onPcm != null) startPcm(onPcm) else startFile()
+    // Where the sound cannot be read as it comes in the form the live stream takes, the plain
+    // recording still is made: the text then comes at the stop alone.
+    override fun start(onPcm: ((ByteArray) -> Unit)?): Boolean = (onPcm != null && startPcm(onPcm)) || startFile()
 
     private fun startFile(): Boolean = runCatching {
         val out = File.createTempFile("dictation", ".m4a", context.cacheDir)
@@ -66,6 +68,13 @@ private class AndroidRecorder(private val context: Context) : Recorder {
         val least = AudioRecord.getMinBufferSize(16_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val a = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(least, 12_800))
         check(a.state == AudioRecord.STATE_INITIALIZED)
+        // What the device gives, not what was asked for: sound at another rate, in stereo or in
+        // another sample format, sent as 16 kHz mono 16-bit, is heard as noise by the household
+        // (a live text that describes the sound instead of writing the words, 18 December 2026).
+        if (a.sampleRate != 16_000 || a.channelCount != 1 || a.audioFormat != AudioFormat.ENCODING_PCM_16BIT) {
+            a.release()
+            return false
+        }
         a.startRecording()
         synchronized(pcm) { pcm.reset() }
         val out = File.createTempFile("dictation", ".m4a", context.cacheDir)
