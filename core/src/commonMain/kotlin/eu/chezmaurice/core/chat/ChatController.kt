@@ -655,9 +655,19 @@ class ChatController(
     /** Whether the household transcribes (`GET /api/dictation`). */
     val canDictate: StateFlow<Boolean> = _canDictate.asStateFlow()
 
+    private val _dictationOffer = MutableStateFlow(eu.chezmaurice.core.dictation.DictationCapability())
+    /** What the household offers for dictation: who hears the recording, and whether the words can be previewed live. */
+    val dictationOffer: StateFlow<eu.chezmaurice.core.dictation.DictationCapability> = _dictationOffer.asStateFlow()
+
     fun probeDictation() = scope.launch {
-        _canDictate.value = dictation?.capability()?.available == true
+        val offer = dictation?.capability() ?: return@launch
+        _dictationOffer.value = offer
+        _canDictate.value = offer.available
     }
+
+    /** The household's live stream, for the "live" way of dictating. [onText]: the whole text heard so far. */
+    fun liveDictation(onText: (String) -> Unit): eu.chezmaurice.core.dictation.LiveDictation? =
+        client?.let { eu.chezmaurice.core.dictation.LiveDictation(it, scope, onText) }
 
     /** The words heard, "" for silence or a clip too short; null after a failure (the banner says why). */
     suspend fun transcribe(recording: eu.chezmaurice.core.dictation.Recording): String? {

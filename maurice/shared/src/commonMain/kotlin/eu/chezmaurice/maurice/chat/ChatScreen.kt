@@ -34,6 +34,7 @@ import eu.chezmaurice.maurice.platform.rememberCamera
 import eu.chezmaurice.maurice.platform.rememberFilePicker
 import eu.chezmaurice.maurice.platform.rememberImageClipboard
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -453,6 +454,8 @@ private fun ConversationPane(
             streaming = state.turnRunning,
             canDictate = canDictate,
             transcribe = controller::transcribe,
+            dictationOffer = controller.dictationOffer.collectAsState().value,
+            liveDictation = controller::liveDictation,
             readArticle = controller::readArticle,
             room = state.participants.size > 1,
             accent = memberAccent(member.avatarColor),
@@ -935,6 +938,10 @@ private fun Composer(
     streaming: Boolean,
     canDictate: Boolean,
     transcribe: suspend (Recording) -> String?,
+    /** What the household offers for dictation: who hears the recording, whether the words can be previewed. */
+    dictationOffer: eu.chezmaurice.core.dictation.DictationCapability,
+    /** The household's live stream, told the whole text heard so far. */
+    liveDictation: ((String) -> Unit) -> eu.chezmaurice.core.dictation.LiveDictation?,
     readArticle: suspend (String, String?) -> Snippet.Article,
     room: Boolean,
     accent: Color,
@@ -1064,20 +1071,56 @@ private fun Composer(
     fun send() { if (!streaming && mayAskMaurice) submit(onSend) }
     fun post() = submit(onPost)
 
+    // The live way of dictating: the household writes while the member speaks, into the field after
+    // what was there; at the stop the whole recording is heard once more, and that text stays.
+    val dictationStore = eu.chezmaurice.maurice.sections.LocalTipStore.current
+    var live by remember { mutableStateOf<eu.chezmaurice.core.dictation.LiveDictation?>(null) }
+    var beforeDictation by remember { mutableStateOf("") }
+    var choosingDictation by remember { mutableStateOf(false) }
+    fun withDictated(words: String) = if (beforeDictation.isBlank()) words else beforeDictation.trimEnd() + " " + words
+    DisposableEffect(Unit) { onDispose { live?.cancel() } }
+
     fun stopDictation() {
         val clip = recorder.stop()
+        val stream = live
+        live = null
         recording = false
-        if (clip == null) return
+        if (clip == null) { stream?.cancel(); if (stream != null) text = beforeDictation; return }
         transcribing = true
         scope.launch {
-            val words = transcribe(clip)
-            if (!words.isNullOrBlank()) text = if (text.isBlank()) words else text.trimEnd() + " " + words
+            if (stream == null) {
+                val words = transcribe(clip)
+                if (!words.isNullOrBlank()) text = if (text.isBlank()) words else text.trimEnd() + " " + words
+            } else {
+                // Two passes. The live text was a preview: a model that writes as it hears must
+                // punctuate at every pause. The whole recording's text is the one that stays; the
+                // live one stands in if the server could not.
+                val whole = async { transcribe(clip) }
+                val previewed = stream.finish()
+                val words = whole.await() ?: previewed
+                text = if (words.isNullOrBlank()) beforeDictation else withDictated(words)
+            }
             transcribing = false
             sendAfterTranscript?.let { to -> sendAfterTranscript = null; submit(to) }
         }
     }
     val askMic = rememberMicPermission { granted ->
-        if (granted && recorder.start()) recording = true
+        if (!granted) return@rememberMicPermission
+        if (dictationOffer.realtime && DictationMode.of(dictationStore) == DictationMode.Live) {
+            beforeDictation = text
+            val stream = liveDictation { heard -> if (recording) text = withDictated(heard) }
+            if (recorder.start(onPcm = stream?.let { s -> { chunk -> s.feed(chunk) } })) { live = stream; recording = true }
+            else stream?.cancel()
+        } else if (recorder.start()) recording = true
+    }
+    /** The microphone was asked for: the first time, where the household offers two ways, the member chooses before anything listens. */
+    fun askThenDictate() {
+        if (dictationOffer.realtime && DictationMode.of(dictationStore) == null) choosingDictation = true else askMic()
+    }
+    if (choosingDictation) DictationChoiceSheet(dictationOffer, chosen = null, onDismiss = { choosingDictation = false }) { mode ->
+        DictationMode.set(dictationStore, mode)
+        choosingDictation = false
+        askMic()
     }
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
         tray()
@@ -1131,6 +1174,8 @@ private fun Composer(
                         field = new
                     }
                 },
+                // While the household writes what it hears, the field is its own.
+                readOnly = live != null,
                 textStyle = style,
                 cursorBrush = SolidColor(theme.ink),
                 minLines = 2,
@@ -1246,7 +1291,7 @@ private fun Composer(
                 }
                 if (canDictate || recording) {
                     Box(
-                        Modifier.size(CONTROL).control().clickable(enabled = !transcribing) { if (recording) stopDictation() else askMic() },
+                        Modifier.size(CONTROL).control().clickable(enabled = !transcribing) { if (recording) stopDictation() else askThenDictate() },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (transcribing) CircularProgressIndicator(Modifier.size(18.dp), color = theme.inkSoft, strokeWidth = 2.dp)

@@ -96,7 +96,7 @@ const port = Number(process.env.PARITY_PORT ?? 47800);
 Bun.serve({
   port,
   hostname: "127.0.0.1",
-  async fetch(req) {
+  async fetch(req, server) {
     const url = new URL(req.url);
     if (url.pathname === "/__parity/reset") {
       const body = (await req.json()) as { routes?: Route[] };
@@ -108,6 +108,14 @@ Bun.serve({
 
     // The live sockets (…/ws) reconnect on their own schedule, from whatever
     // store an earlier case left alive: never part of what a case observes.
+    // The live dictation stream, as the server speaks it: `ready`, then for each binary frame of
+    // sound the whole text so far, and `done` once the app says `end`. The words are the count of
+    // the bytes heard, so a test sees that every frame arrived, in order.
+    if (url.pathname === "/api/dictation/live") {
+      if (req.headers.get("authorization") !== "Bearer t") return new Response("Unauthorized", { status: 401 });
+      if (server.upgrade(req, { data: { heard: 0 } })) return undefined as unknown as Response;
+      return new Response("WebSocket upgrade failed", { status: 426 });
+    }
     if (url.pathname.endsWith("/ws")) return new Response(null, { status: 404 });
 
     const contentType = req.headers.get("content-type")?.split(";")[0].trim() ?? null;
@@ -129,6 +137,18 @@ Bun.serve({
     if (route.times != null) route.times -= 1;
     log.push(entry);
     return answer(route);
+  },
+  websocket: {
+    open(ws) { ws.send(JSON.stringify({ type: "ready" })); },
+    message(ws, message) {
+      const data = ws.data as { heard: number };
+      if (typeof message === "string") {
+        if (message === "end") ws.send(JSON.stringify({ type: "done", text: `${data.heard} bytes.` }));
+        return;
+      }
+      data.heard += message.byteLength;
+      ws.send(JSON.stringify({ type: "text", text: `${data.heard} bytes` }));
+    },
   },
 });
 

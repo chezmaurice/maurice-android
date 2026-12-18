@@ -90,7 +90,7 @@ import eu.chezmaurice.maurice.store.SubscriptionPane
 import eu.chezmaurice.maurice.store.subscriptionValue
 
 /** The detail panes, one tap from the index. */
-enum class Pane { Appearance, Language, Household, Devices, Members, Models, AdminPassword, Reports, Garden, Token, Files, Import, Mail, Contacts, Tools, MyData, Budget, Subscription, Safety }
+enum class Pane { Appearance, Language, Household, Devices, Members, Models, AdminPassword, Reports, Garden, Token, Files, Import, Mail, Contacts, Tools, MyData, Budget, Subscription, Safety, Dictation }
 
 private val LOCALES = listOf(null to "", "en" to "English", "fr" to "Français", "it" to "Italiano", "de" to "Deutsch", "es" to "Español", "pt" to "Português", "nl" to "Nederlands")
 
@@ -131,6 +131,7 @@ fun SettingsScreen(session: Session, household: Household, member: Member, initi
                         when (current) {
                             Pane.Appearance -> AppearancePane(session)
                             Pane.Language -> LanguagePane(session)
+                            Pane.Dictation -> DictationPane(session)
                             Pane.Household -> HouseholdPane(session, onClose)
                             Pane.Devices -> DevicesPane(session)
                             Pane.Garden -> GardenPane(session)
@@ -170,6 +171,7 @@ fun SettingsScreen(session: Session, household: Household, member: Member, initi
 private fun title(p: Pane): String = when (p) {
     Pane.Appearance -> L("settings.palette.title")
     Pane.Language -> L("settings.locale.title")
+    Pane.Dictation -> dictationTitle()
     Pane.Household -> L("foyer.switch_title")
     Pane.Devices -> L("mydevices.title")
     Pane.Members -> L("members.title")
@@ -283,6 +285,13 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
                 IndexRow("globe", L("settings.locale.title"), LOCALES.firstOrNull { it.first == prefs.locale }?.second?.ifEmpty { null } ?: L("settings.locale.system")) { onPane(Pane.Language) }
                 SetDivider()
                 IndexRow("paintpalette", L("settings.palette.title"), appearanceValue(prefs)) { onPane(Pane.Appearance) }
+                // The way of dictating, where the household offers more than one.
+                val dictation = rememberDictationOffer(session)
+                if (dictation?.realtime == true) {
+                    SetDivider()
+                    val mode = eu.chezmaurice.maurice.chat.DictationMode.of(session.store)
+                    IndexRow("mic", dictationTitle(), mode?.let { L("dictation.choice.${it.id}.title") }) { onPane(Pane.Dictation) }
+                }
             }
             // Guests have no library, mail, or history here.
             if (!guest) {
@@ -537,6 +546,32 @@ private fun LanguagePane(session: Session) {
         LOCALES.forEachIndexed { i, (id, label) ->
             SetCheckRow(label.ifEmpty { L("settings.locale.system") }, prefs.locale == id) { scope.launch { session.setPrefs(prefs.copy(locale = id)) } }
             if (i < LOCALES.lastIndex) SetDivider()
+        }
+    }
+}
+
+/** "DICTATION", the kicker iOS heads its group with, as a title. */
+@Composable
+private fun dictationTitle(): String = L("settings.dictation.group").lowercase().replaceFirstChar { it.uppercase() }
+
+/** What the household offers for dictation (`GET /api/dictation`); null until it answered, or when it does not transcribe. */
+@Composable
+private fun rememberDictationOffer(session: Session): eu.chezmaurice.core.dictation.DictationCapability? {
+    val api = remember(session.state.collectAsState().value.currentId) { session.api() } ?: return null
+    var offer by remember(api) { mutableStateOf<eu.chezmaurice.core.dictation.DictationCapability?>(null) }
+    LaunchedEffect(api) { offer = eu.chezmaurice.core.dictation.DictationApi(api).capability().takeIf { it.available } }
+    return offer
+}
+
+/** Settings → Dictation: the same lines as the question at the first tap on a microphone. */
+@Composable
+private fun DictationPane(session: Session) {
+    val offer = rememberDictationOffer(session) ?: return
+    var chosen by remember { mutableStateOf(eu.chezmaurice.maurice.chat.DictationMode.of(session.store)) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        eu.chezmaurice.maurice.chat.DictationChoices(offer, chosen) { mode ->
+            eu.chezmaurice.maurice.chat.DictationMode.set(session.store, mode)
+            chosen = mode
         }
     }
 }
