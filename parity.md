@@ -17,6 +17,11 @@ too: its pointer is a `maurice-ios` commit, `scripts/ios-delta.sh` lists what to
 On 18 December 2026 every commit after `453b8aa` was gone through against the code here, and what
 had been left behind carried over (see *Ported in December 2026*).
 
+**Ahead of iOS, on purpose:** the sign-up form does not ask for an access code (Candide,
+18 December 2026). A code that came with a link is sent as it is; the field shows only once the
+tower says it wants one, or refuses the one it was given (`CODE_REFUSALS` in `onboarding/Signup.kt`).
+The iOS form (`SignupViews.swift`, at `a692312`) still shows the field every time.
+
 **Waiting:** of `a6864e7`, Carnet's own microphones (the share sheet, a note): they still
 send the recording at the stop whatever the way chosen, where iOS's follow the choice.
 `3ebfc14` (the wait for text after a stop is bounded)

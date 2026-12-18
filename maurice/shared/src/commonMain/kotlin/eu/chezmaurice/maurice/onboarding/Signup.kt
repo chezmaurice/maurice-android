@@ -121,6 +121,9 @@ fun SignupDialog(
     }
 }
 
+/** The tower's refusals that are about the access code: none given where one is needed, or one it does not know. */
+private val CODE_REFUSALS = setOf("invitation", "invitationBad", "voucher")
+
 @Composable
 private fun SignupForm(tower: SignupTower, initialCode: String, initialName: String, onSent: (String) -> Unit) {
     val theme = LocalMauriceTheme.current
@@ -130,6 +133,9 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
     var name by remember { mutableStateOf(initialName) }
     var email by remember { mutableStateOf("") }
     var code by remember { mutableStateOf(initialCode) }
+    // The access code is not asked for: one that came with a link is sent as it is, and the
+    // field shows only once the tower says it wants a code, or refuses the one it was given.
+    var askCode by remember { mutableStateOf(false) }
     var terms by remember { mutableStateOf(false) }
     // The household's AI provider. Nothing is chosen for the person: the three are listed alike,
     // in alphabetical order, and one must be picked.
@@ -170,6 +176,7 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
                 throw e
             } catch (e: SignupRefusal) {
                 if (e.code in setOf("taken", "reserved", "shape")) check = NameCheck(ok = false, reason = e.code)
+                if (e.code in CODE_REFUSALS) askCode = true
                 error = e.said ?: strings("signup.error.generic")
             } catch (_: Throwable) {
                 error = strings("signup.error.unreachable")
@@ -219,12 +226,14 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                code, { code = it }, singleLine = true, label = { Text(L("signup.code")) },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(L("signup.code_caption"), fontSize = 12.sp, color = theme.inkMute, modifier = caption)
+            if (askCode) {
+                OutlinedTextField(
+                    code, { code = it }, singleLine = true, label = { Text(L("signup.code")) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(L("signup.code_caption"), fontSize = 12.sp, color = theme.inkMute, modifier = caption)
+            }
 
             Spacer(Modifier.height(10.dp))
             Text(L("signup.provider"), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = theme.inkSoft, modifier = caption)
