@@ -133,8 +133,10 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
     var name by remember { mutableStateOf(initialName) }
     var email by remember { mutableStateOf("") }
     var code by remember { mutableStateOf(initialCode) }
-    // The access code is not asked for: one that came with a link is sent as it is, and the
-    // field shows only once the tower says it wants a code, or refuses the one it was given.
+    // No code is asked for. One that came with a link, or was typed where an invitation goes, is
+    // shown and sent with the rest (iOS `cameWithCode`); and the field shows once the tower says
+    // it wants a code, or refuses the one it was given.
+    val cameWithCode = remember { initialCode.isNotBlank() }
     var askCode by remember { mutableStateOf(false) }
     var terms by remember { mutableStateOf(false) }
     // The household's AI provider. Nothing is chosen for the person: the three are listed alike,
@@ -226,13 +228,12 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (askCode) {
+            if (cameWithCode || askCode) {
                 OutlinedTextField(
                     code, { code = it }, singleLine = true, label = { Text(L("signup.code")) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(L("signup.code_caption"), fontSize = 12.sp, color = theme.inkMute, modifier = caption)
             }
 
             Spacer(Modifier.height(10.dp))
@@ -307,6 +308,8 @@ private fun SignupWait(session: Session, tower: SignupTower, poll: String, onJoi
     var error by remember(poll) { mutableStateOf<String?>(null) }
     /** Made, the tower says, but its address does not answer from here yet. */
     var unanswered by remember(poll) { mutableStateOf(false) }
+    /** Made, and entered by the link in the mail: the tower hands no code to this device. */
+    var byMail by remember(poll) { mutableStateOf(false) }
     LaunchedEffect(poll) {
         val end = followSignup(
             tower, poll, onState = { state = it },
@@ -329,10 +332,13 @@ private fun SignupWait(session: Session, tower: SignupTower, poll: String, onJoi
             }
             // Nothing more will come of this sign-up: say so, and stop asking at launch.
             SignupEnd.Lost -> { lost = true; SignupPoll.save(session.store, null) }
+            // Nothing more comes from asking: the sign-up is forgotten, the screen says where the way in is.
+            SignupEnd.ByMail -> { byMail = true; SignupPoll.save(session.store, null) }
         }
     }
     val waiting = state == null || state == "unverified"
     val headline = when {
+        byMail -> "signup.wait.mail"
         lost -> "signup.wait.lost"
         unanswered -> "signup.wait.address"
         waiting -> "signup.wait.confirm"
@@ -340,6 +346,7 @@ private fun SignupWait(session: Session, tower: SignupTower, poll: String, onJoi
         else -> "signup.wait.making"
     }
     val detail = when {
+        byMail -> "signup.wait.mail_detail"
         lost -> null
         unanswered -> "signup.wait.address_detail"
         waiting -> "signup.wait.confirm_detail"
@@ -352,15 +359,15 @@ private fun SignupWait(session: Session, tower: SignupTower, poll: String, onJoi
     ) {
         Column(Modifier.widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Icon(
-                DomainGlyphs.of(if (lost) "exclamationmark.triangle.fill" else if (waiting) "envelope" else "sparkles"),
+                DomainGlyphs.of(if (byMail) "envelope.open" else if (lost) "exclamationmark.triangle.fill" else if (waiting) "envelope" else "sparkles"),
                 null, tint = theme.inkMute, modifier = Modifier.size(46.dp),
             )
             Text(L(headline), style = wordmark(21.sp), color = theme.ink, textAlign = TextAlign.Center)
             detail?.let { Text(L(it), fontSize = 15.sp, color = theme.inkMute, textAlign = TextAlign.Center) }
             error?.let { Text(it, fontSize = 13.sp, color = Color(0xFFC0392B), textAlign = TextAlign.Center) }
-            if (!lost && error == null) CircularProgressIndicator(Modifier.size(20.dp), color = theme.inkMute, strokeWidth = 2.dp)
+            if (!lost && !byMail && error == null) CircularProgressIndicator(Modifier.size(20.dp), color = theme.inkMute, strokeWidth = 2.dp)
         }
-        TextButton(onClick = startOver) {
+        if (!byMail) TextButton(onClick = startOver) {
             Text(L("signup.start_over"), fontSize = 13.sp, color = if (lost) theme.ink else Color(0xFFC0392B))
         }
     }
