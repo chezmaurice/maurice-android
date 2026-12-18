@@ -437,7 +437,11 @@ private fun ConversationPane(
             releaseScope.launch { composer?.addUploaded(file) }
         }
         val canDictate by controller.canDictate.collectAsState()
-        LaunchedEffect(controller) { controller.probeDictation() }
+        // Asked again when the member's answer to the AI providers changes: the server offers
+        // dictation only after their yes, and the first question goes out before it, on a first
+        // launch, which left the composer without its microphone until the app was restarted.
+        val dictationConsent = LocalAiConsent.current?.state?.collectAsState()?.value
+        LaunchedEffect(controller, dictationConsent?.record) { controller.probeDictation() }
         // Nothing goes to Maurice without a yes to the AI providers; after a
         // no, the banner says why, one tap from changing it. Posting to the
         // people of a room stays open.
