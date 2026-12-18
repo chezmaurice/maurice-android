@@ -6,7 +6,7 @@ over here. `scripts/ios-delta.sh` lists what has landed on iOS since.
 
 | iOS app | repo | ported up to |
 |---|---|---|
-| Maurice | `maurice-ios` | `a6864e7` |
+| Maurice | `maurice-ios` | `cb584c7` |
 | Carnet | `maurice-ios` (`Carnet/`) | `bd0d29b` |
 
 Since 7 December 2026 Carnet is a section of the Maurice app on iOS (`4f288bf`: its code copied
@@ -18,11 +18,12 @@ On 18 December 2026 every commit after `453b8aa` was gone through against the co
 had been left behind carried over (see *Ported in December 2026*).
 
 **Ahead of the mark:** Settings regrouped (below) was carried over on 18 December 2026 from the
-iOS branch `settings-tidy` before it was committed; the mark moves, and
-`parity/golden/maurice/strings-table.json` is generated again, once it is on iOS `main`.
+iOS branch `settings-tidy` before it was committed, and the references it changes
+(`strings-table`, `strings-format`, `domains-colours` under `parity/golden/maurice/`) were
+generated from that branch as it stood (`cb584c7+dirty`). Once it is on iOS `main`: check it did
+not move, generate them again, move the mark.
 
-**Waiting:** `cb584c7` (text follows the member's text size: on the branch `text-size`, not
-merged yet); and, of `a6864e7`, Carnet's own microphones (the share sheet, a note): they still
+**Waiting:** of `a6864e7`, Carnet's own microphones (the share sheet, a note): they still
 send the recording at the stop whatever the way chosen, where iOS's follow the choice.
 `3ebfc14` (the wait for text after a stop is bounded)
 needs nothing here: `DictationApi.transcribe` already gives up after a time in proportion to the
@@ -111,6 +112,7 @@ here on purpose, or because the platform does.
 
 | iOS commit | what |
 |---|---|
+| `cb584c7` (Maurice, 18 Dec 2026) | Text follows the member's text size. Android already did (everything is in `sp`); what came over is iOS's limits and sizes: labels and controls stop at 1.65 × (`CHROME_TEXT_LIMIT`, `MemberTextSize`; on Android `MainActivity.attachBaseContext` caps the configuration, sheets and menus included) while running text (`RunningText`: replies, Carnet's reader) grows as far as the member set it; replies are set in 18 on a phone or tablet, 16 on a desktop. On Windows the app follows *Settings → Accessibility → Text size* (`SystemTextSize`, read at launch from the registry). Not gone through screen by screen against iOS: fixed heights were left as they are. |
 | `settings-tidy` (Maurice, 18 Dec 2026, not committed on iOS yet) | Settings, regrouped. The index is five groups: the household (which one, the member's devices, inviting a guest, the budget, the admin's members, models and password, the subscription, the reports), *What Maurice can read* (files, mail, contacts, tools, import, in one card), *Site and access* (the site, the token), *Preferences* (language, appearance, dictation, the cost of each reply) and *Privacy and safety* (my data, report a concern). Appearance is chosen in its row, light, dark or following the device: one light palette (cream) and one dark (studio) are left, and a stored name of a former palette still means light or dark (`Palettes.normalized`). The mark of Maurice at work is the halo alone, no longer chosen (`ThinkingPulsePreference` is gone). Adding a device of one's own, or the browser, is in *My devices*, under the list. Here Dictation shows only where the household offers the live way, as before. |
 | `1723bc1`, `a6864e7` (Maurice, 17–18 Dec 2026) | Dictation, the live way. A household that says `realtime` (`GET /api/dictation`) can write while the member speaks: `LiveDictation` opens `/api/dictation/live`, sends the microphone as 16 kHz mono PCM a tenth of a second at a time (`Recorder.start(onPcm)`; on Android `AudioRecord`, the recording then going whole as a WAV), and writes each `text` into the field after what was there, which is read-only meanwhile. At the stop the whole recording is heard once more (`POST /api/dictation`) and that text stays; the live one stands in if the server could not. The way is asked at the first tap on the composer's microphone (`DictationChoiceSheet`) and changed in Settings → Dictation, kept under iOS's key (`maurice.dictationMode`). Two ways here, not three: there is no recogniser on the device (no Google service), so *On this device* is not offered, *Corrected* writes nothing before the stop (its own sentence, `dictation.choice.corrected.body.android`), and a household without `realtime` is asked nothing. |
 | `5587b07`, `7359e56` (Maurice, 9 Dec 2026) | The household's AI provider. The sign-up form lists Lyceum, Mistral and Scaleway alphabetically, checks none and requires one (`provider` in the tower's form). Settings → Models gains an *AI provider* group for the admin of a hosted household (`GET`/`POST /api/admin/provider`, read on its own, followed every two seconds while `pending`; 429 and 503 say so in their own words). The consent screen shows each provider's mark and what it receives (`uses`). Lyceum joins the provider marks. Here the marks are the palette's coloured squares, not the logos iOS draws. |
