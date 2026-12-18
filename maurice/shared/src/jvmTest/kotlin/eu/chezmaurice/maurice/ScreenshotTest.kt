@@ -88,6 +88,17 @@ class ScreenshotTest {
         assertTrue(shots.all { it.length() > 0 })
     }
 
+    @Test fun signup() {
+        for (look in listOf(Looks.day, Looks.night)) {
+            shots += snapshot("signup", Frames.tallPhone, look) {
+                Surface(Modifier.fillMaxSize()) {
+                    eu.chezmaurice.maurice.onboarding.SignupDialog(Session(MemoryKeyValueStore(), "maurice"), onDismiss = {}, onJoined = {})
+                }
+            }
+        }
+        assertTrue(shots.all { it.length() > 0 })
+    }
+
     @Test fun picker() {
         val session = Session(MemoryKeyValueStore(), "maurice")
         for (frame in Frames.all) for (look in listOf(Looks.day, Looks.night, Looks.bigText)) {

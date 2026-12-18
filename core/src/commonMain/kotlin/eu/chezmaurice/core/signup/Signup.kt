@@ -133,10 +133,11 @@ class SignupTower(private val http: HttpClient, baseUrl: String = SIGNUP_TOWER_U
             .suggestions.filter { it.ok }.map { it.name }.take(4)
 
     /** Sends the form; answers the secret to ask after it with ([state]). */
-    suspend fun signup(name: String, ownerName: String, email: String, code: String): String =
+    /** [provider]: the company whose AI answers the household (`lyceum`, `mistral`, `scaleway`), chosen in the form. */
+    suspend fun signup(name: String, ownerName: String, email: String, code: String, provider: String): String =
         send(HttpMethod.Post, "/api/app/signup", buildJsonObject {
             put("name", name); put("owner_name", ownerName); put("email", email); put("code", code)
-            put("terms", "yes"); put("via", "app")
+            put("terms", "yes"); put("via", "app"); put("provider", provider)
         }.toString(), Poll.serializer()).poll
 
     suspend fun state(poll: String): SignupState =
@@ -162,14 +163,21 @@ class SignupTower(private val http: HttpClient, baseUrl: String = SIGNUP_TOWER_U
 
 /**
  * The sign-up under way, kept on the device: the secret the tower gave for
- * asking after it. Quitting the app between the form and the confirmation
+ * asking after it, with the session's secrets. Quitting the app between the form and the confirmation
  * mail loses nothing; it is forgotten once the Maurice is joined, or once
  * the tower no longer knows it.
  */
 object SignupPoll {
     private const val KEY = "maurice.signup.poll"
-    fun saved(store: KeyValueStore): String? = store.get(KEY)?.takeIf { it.isNotEmpty() }
-    fun save(store: KeyValueStore, poll: String?) = store.put(KEY, poll)
+    /** Kept with the session's secrets; one an earlier version left in the preferences moves there on the first read. */
+    fun saved(store: KeyValueStore): String? {
+        store.get(KEY)?.let { old ->
+            if (old.isNotEmpty() && store.getSecret(KEY).isNullOrEmpty()) store.putSecret(KEY, old)
+            store.put(KEY, null)
+        }
+        return store.getSecret(KEY)?.takeIf { it.isNotEmpty() }
+    }
+    fun save(store: KeyValueStore, poll: String?) { store.put(KEY, null); store.putSecret(KEY, poll) }
 }
 
 /** How a wait ends. */

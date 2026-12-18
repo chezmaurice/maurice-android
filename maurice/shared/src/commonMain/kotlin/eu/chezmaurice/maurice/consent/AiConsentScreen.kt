@@ -220,11 +220,16 @@ fun AiProviderList(providers: List<AiProvider>, highlighted: Set<String> = empty
                 Modifier.fillMaxWidth().clip(shape).background(theme.surface).border(0.5.dp, theme.rule, shape).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(DomainGlyphs.of("server.rack"), null, tint = theme.inkSoft, modifier = Modifier.size(15.dp))
+                eu.chezmaurice.maurice.domains.ProviderSquare(p.id)
                 Spacer(Modifier.size(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.name, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = theme.ink)
                     p.place(LocalAppLanguage.current)?.let { Text(it, fontSize = 12.5.sp, color = theme.inkMute) }
+                    // What it receives, so a member who chose one provider sees why another is listed.
+                    p.uses?.takeIf { it.isNotEmpty() }?.let { uses ->
+                        val said = uses.map { L("ai.consent.use.$it") }
+                        Text(said.joinToString(" · "), fontSize = 12.5.sp, color = theme.inkSoft)
+                    }
                 }
                 if (p.id in highlighted) {
                     Text(

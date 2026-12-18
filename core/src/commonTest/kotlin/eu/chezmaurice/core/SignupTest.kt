@@ -55,17 +55,17 @@ class SignupTest {
     }
 
     @Test fun theFormIsSentAndAnswersTheSecret() = runTest {
-        val poll = tower(200 to """{"poll":"p-123"}""").signup("martin", "Martin", "m@example.org", "BETA")
-        assertEquals("""POST /api/app/signup fr {"name":"martin","owner_name":"Martin","email":"m@example.org","code":"BETA","terms":"yes","via":"app"}""", sent.single())
+        val poll = tower(200 to """{"poll":"p-123"}""").signup("martin", "Martin", "m@example.org", "BETA", "mistral")
+        assertEquals("""POST /api/app/signup fr {"name":"martin","owner_name":"Martin","email":"m@example.org","code":"BETA","terms":"yes","via":"app","provider":"mistral"}""", sent.single())
         assertEquals("p-123", poll)
     }
 
     @Test fun aRefusalCarriesItsCodeAndSentence() = runTest {
         val e = assertFailsWith<SignupRefusal> {
-            tower(409 to """{"error":"taken","message":"Cette adresse est prise."}""").signup("martin", "Martin", "m@example.org", "")
+            tower(409 to """{"error":"taken","message":"Cette adresse est prise."}""").signup("martin", "Martin", "m@example.org", "", "mistral")
         }
         assertEquals("taken", e.code); assertEquals("Cette adresse est prise.", e.said)
-        val bare = assertFailsWith<SignupRefusal> { tower(502 to "<html>").signup("x", "X", "x@y", "") }
+        val bare = assertFailsWith<SignupRefusal> { tower(502 to "<html>").signup("x", "X", "x@y", "", "mistral") }
         assertEquals("http_502", bare.code); assertNull(bare.said)
     }
 
@@ -99,5 +99,10 @@ class SignupTest {
         assertEquals("p-123", SignupPoll.saved(store))
         SignupPoll.save(store, null)
         assertNull(SignupPoll.saved(store))
+        // One an earlier version left in the preferences moves to the secrets on the first read.
+        store.put("maurice.signup.poll", "p-old")
+        assertEquals("p-old", SignupPoll.saved(store))
+        assertNull(store.get("maurice.signup.poll"))
+        assertEquals("p-old", store.getSecret("maurice.signup.poll"))
     }
 }

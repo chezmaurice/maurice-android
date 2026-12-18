@@ -1,5 +1,9 @@
 package eu.chezmaurice.maurice.onboarding
 
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -127,6 +131,9 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
     var email by remember { mutableStateOf("") }
     var code by remember { mutableStateOf(initialCode) }
     var terms by remember { mutableStateOf(false) }
+    // The household's AI provider. Nothing is chosen for the person: the three are listed alike,
+    // in alphabetical order, and one must be picked.
+    var provider by remember { mutableStateOf<String?>(null) }
     /** The address as the tower last judged it: null while unasked. */
     var check by remember { mutableStateOf<NameCheck?>(null) }
     var checking by remember { mutableStateOf(false) }
@@ -136,7 +143,7 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
 
     val trimmedName = name.trim().lowercase()
     val owner = firstName.trim()
-    val canSend = !busy && terms && check?.ok == true && owner.isNotEmpty() && "@" in email
+    val canSend = !busy && terms && check?.ok == true && owner.isNotEmpty() && "@" in email && provider != null
 
     // The address, asked about as it is typed.
     LaunchedEffect(trimmedName) {
@@ -158,7 +165,7 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
         error = null; busy = true
         scope.launch {
             try {
-                onSent(tower.signup(check?.name ?: trimmedName, owner, email.trim(), code.trim()))
+                onSent(tower.signup(check?.name ?: trimmedName, owner, email.trim(), code.trim(), provider.orEmpty()))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SignupRefusal) {
@@ -219,6 +226,28 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
             )
             Text(L("signup.code_caption"), fontSize = 12.sp, color = theme.inkMute, modifier = caption)
 
+            Spacer(Modifier.height(10.dp))
+            Text(L("signup.provider"), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = theme.inkSoft, modifier = caption)
+            Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).border(0.5.dp, theme.ruleHard, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))) {
+                for ((index, id) in SIGNUP_PROVIDERS.withIndex()) {
+                    if (index > 0) androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = theme.rule)
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .selectable(selected = provider == id, role = androidx.compose.ui.semantics.Role.RadioButton) { provider = id }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        eu.chezmaurice.maurice.domains.ProviderSquare(id, 32.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(eu.chezmaurice.maurice.domains.ProviderStyle.plainName(id), fontSize = 15.sp, color = theme.ink)
+                            Text(L("signup.provider.$id"), fontSize = 12.sp, color = theme.inkMute)
+                        }
+                        if (provider == id) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Check, null, tint = theme.ink, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            Text(L("signup.provider_caption"), fontSize = 12.sp, color = theme.inkMute, modifier = caption)
+
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(terms, { terms = it }, colors = CheckboxDefaults.colors(checkedColor = theme.ink, checkmarkColor = theme.bg))
@@ -236,6 +265,9 @@ private fun SignupForm(tower: SignupTower, initialCode: String, initialName: Str
         }
     }
 }
+
+/** The providers the tower can give a household, alphabetically. */
+private val SIGNUP_PROVIDERS = listOf("lyceum", "mistral", "scaleway")
 
 /** `[label](url)` made into links, the rest as written (the terms' line). */
 private fun markdownLinks(text: String, ink: Color): AnnotatedString = buildAnnotatedString {
