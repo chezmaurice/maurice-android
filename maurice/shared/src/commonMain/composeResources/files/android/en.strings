@@ -27,3 +27,4 @@
 "reports.eject" = "Eject member";
 "reports.dismiss" = "Dismiss";
 
+"dictation.choice.corrected.body.android" = "When you stop, your Maurice hears the whole recording and writes the text.";

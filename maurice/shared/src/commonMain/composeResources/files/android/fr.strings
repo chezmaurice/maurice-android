@@ -27,3 +27,4 @@
 "reports.eject" = "Exclure du salon";
 "reports.dismiss" = "Classer";
 
+"dictation.choice.corrected.body.android" = "À l’arrêt, votre Maurice écoute tout l’enregistrement et écrit le texte.";

@@ -1,2 +1,3 @@
 /* Strings Android shows that the iOS Localizable.strings copied beside
    does not hold. Loaded over it; any key missing here falls back to English. */
+"dictation.choice.corrected.body.android" = "Wanneer u stopt, luistert uw Maurice naar de hele opname en schrijft de tekst.";

@@ -19,7 +19,7 @@ private class DesktopRecorder : Recorder {
     private val pcm = ByteArrayOutputStream()
     @Volatile private var lastLevel = 0f
 
-    override fun start(): Boolean = runCatching {
+    override fun start(onPcm: ((ByteArray) -> Unit)?): Boolean = runCatching {
         val l = AudioSystem.getTargetDataLine(format)
         l.open(format); l.start()
         pcm.reset(); line = l
@@ -29,6 +29,7 @@ private class DesktopRecorder : Recorder {
                 val n = l.read(buffer, 0, buffer.size)
                 if (n <= 0) continue
                 synchronized(pcm) { pcm.write(buffer, 0, n) }
+                onPcm?.invoke(buffer.copyOf(n))
                 val samples = ByteBuffer.wrap(buffer, 0, n).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                 var sum = 0.0
                 for (i in 0 until samples.remaining()) { val s = samples.get(i) / 32768.0; sum += s * s }

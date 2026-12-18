@@ -14,9 +14,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DictationCapability(
     val available: Boolean = false,
-    /** "local" (whisper.cpp in the house) or "scaleway" (metered cloud), or null. */
+    /** Who hears the whole recording: "local" (whisper.cpp in the house), "scaleway" or "mistral" (metered cloud), or null. */
     val engine: String? = null,
     @SerialName("max_seconds") val maxSeconds: Int = 600,
+    /** The words can be previewed while the member speaks (`/api/dictation/live`). */
+    val realtime: Boolean = false,
 )
 
 @Serializable
