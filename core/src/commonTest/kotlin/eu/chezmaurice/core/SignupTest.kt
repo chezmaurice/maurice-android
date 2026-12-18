@@ -86,6 +86,28 @@ class SignupTest {
         assertEquals("GET /api/app/signup/p%2F1 fr", sent.first())
     }
 
+    @Test fun aMauriceConfirmedFromAnotherNetworkIsEnteredByItsMail() = runTest {
+        // Live, and no code for this device three times running: the wait ends instead of asking for ever.
+        val states = mutableListOf<String>()
+        val noCode = 200 to """{"state":"live","server":"martin.chezmaurice.eu","invite_code":null}"""
+        val end = followSignup(
+            tower(200 to """{"state":"provisioning"}""", noCode, noCode, noCode, noCode),
+            "p", onState = { states += it }, pause = {},
+        )
+        assertEquals(SignupEnd.ByMail, end)
+        assertEquals(listOf("provisioning", "live", "live", "live"), states)
+    }
+
+    @Test fun aCodeRefusedOnceThenGivenStillLetsIn() = runTest {
+        // A phone whose public address changed between two questions: no code, then the code.
+        val noCode = 200 to """{"state":"live","server":"martin.chezmaurice.eu","invite_code":null}"""
+        val end = followSignup(
+            tower(noCode, noCode, 200 to """{"state":"live","server":"martin.chezmaurice.eu","invite_code":"ABCD2345"}"""),
+            "p", pause = {},
+        )
+        assertEquals(SignupEnd.Live(Invitation("https://martin.chezmaurice.eu", "ABCD2345")), end)
+    }
+
     @Test fun anUnknownOrFailedSignupIsLost() = runTest {
         assertEquals(SignupEnd.Lost, followSignup(tower(503 to "", 404 to """{"error":"not_found"}"""), "p", pause = {}))
         assertEquals(SignupEnd.Lost, followSignup(tower(200 to """{"state":"failed"}"""), "p", pause = {}))

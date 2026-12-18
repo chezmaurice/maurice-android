@@ -1181,8 +1181,7 @@
 "signup.name.reserved" = "Diese Adresse ist reserviert.";
 "signup.name.shape" = "Diese Adresse geht nicht: Kleinbuchstaben, Ziffern und Bindestriche.";
 "signup.email" = "Deine E-Mail";
-"signup.code" = "Zugangscode";
-"signup.code_caption" = "Während der Beta braucht man einen Zugangscode, um einen Maurice zu erstellen.";
+"signup.code" = "Code";
 "signup.terms" = "Ich akzeptiere die [Nutzungsbedingungen](%1$@) und die [Datenschutzerklärung](%2$@).";
 "signup.submit" = "Meinen Maurice erstellen";
 "signup.error.generic" = "Etwas hat nicht geklappt. Versuch es noch einmal.";
@@ -1196,6 +1195,8 @@
 "signup.wait.making_detail" = "Das dauert ein paar Minuten. Du kommst rein, sobald er fertig ist.";
 "signup.wait.address" = "Dein Maurice ist fertig.";
 "signup.wait.address_detail" = "Dein Netzwerk kennt seine Adresse noch nicht: Das kann ein paar Minuten dauern, und du kommst rein, sobald sie antwortet. Von WLAN auf mobile Daten zu wechseln, oder umgekehrt, beschleunigt es oft.";
+"signup.wait.mail" = "Dein Maurice ist bereit.";
+"signup.wait.mail_detail" = "Öffne den Link in der E-Mail, die du gerade erhalten hast, um einzutreten.";
 "pairing.error.not_yet" = "%@ antwortet in diesem Netzwerk noch nicht. Wurde dieser Maurice gerade erst erstellt, kann das ein paar Minuten dauern: Die App versucht es von selbst weiter. Von WLAN auf mobile Daten zu wechseln, oder umgekehrt, hilft oft.";
 "picker.invite_kept" = "Einladung fortsetzen";
 "picker.invite_waiting" = "Deine Einladung zu diesem Maurice wartet auf dich.";

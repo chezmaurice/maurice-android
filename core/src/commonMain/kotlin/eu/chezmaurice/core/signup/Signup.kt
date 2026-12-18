@@ -186,13 +186,20 @@ sealed interface SignupEnd {
     data class Live(val invitation: Invitation) : SignupEnd
     /** The tower no longer knows the sign-up, or gave up on it. */
     data object Lost : SignupEnd
+    /**
+     * Made, but the tower keeps the way in for the mail: the address was
+     * confirmed from another network than this device's, so it will not hand
+     * the admin's code here. Nothing more comes from asking.
+     */
+    data object ByMail : SignupEnd
 }
 
 /**
  * Asks the tower every few seconds how the new Maurice is doing — the mail
  * to confirm first, then the queue, then the making — telling [onState]
- * each answer, until it is live (with an address and a code) or lost
- * (failed, closed, unknown: 404). Offline for a moment: ask again.
+ * each answer, until it is live (with an address and a code), live with no
+ * code for this device (the mail holds the way in) or lost (failed, closed,
+ * unknown: 404). Offline for a moment: ask again.
  */
 suspend fun followSignup(
     tower: SignupTower, poll: String, onState: (String) -> Unit = {},
@@ -207,6 +214,10 @@ suspend fun followSignup(
     onUnanswered: () -> Unit = {},
     pause: suspend () -> Unit = { delay(4_000) },
 ): SignupEnd {
+    // Live with no code is believed at the third answer in a row (about twelve seconds): the
+    // tower compares networks at each question, and a phone behind a carrier's NAT can change
+    // public address from one request to the next, so be refused the code, then given it.
+    var withoutCode = 0
     while (true) {
         try {
             val s = tower.state(poll)
@@ -217,6 +228,7 @@ suspend fun followSignup(
                     if (answers(server)) return SignupEnd.Live(Invitation(server, s.inviteCode))
                     onUnanswered()
                 }
+                if (s.inviteCode == null) { if (++withoutCode >= 3) return SignupEnd.ByMail } else withoutCode = 0
             }
             if (s.state == "failed" || s.state == "closed") return SignupEnd.Lost
         } catch (e: CancellationException) {

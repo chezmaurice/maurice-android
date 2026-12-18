@@ -1182,8 +1182,7 @@
 "signup.name.reserved" = "Dat adres is gereserveerd.";
 "signup.name.shape" = "Dat adres kan niet: kleine letters, cijfers en streepjes.";
 "signup.email" = "Je e-mailadres";
-"signup.code" = "Toegangscode";
-"signup.code_caption" = "Tijdens de bèta heb je een toegangscode nodig om een Maurice te maken.";
+"signup.code" = "Code";
 "signup.terms" = "Ik ga akkoord met de [gebruiksvoorwaarden](%1$@) en het [privacybeleid](%2$@).";
 "signup.submit" = "Mijn Maurice maken";
 "signup.error.generic" = "Er ging iets mis. Probeer het opnieuw.";
@@ -1197,6 +1196,8 @@
 "signup.wait.making_detail" = "Dat duurt een paar minuten. Je komt binnen zodra hij klaar is.";
 "signup.wait.address" = "Je Maurice is gemaakt.";
 "signup.wait.address_detail" = "Je netwerk kent het adres nog niet: dat kan een paar minuten duren, en je komt binnen zodra het antwoordt. Overschakelen van wifi naar mobiele data, of omgekeerd, versnelt het vaak.";
+"signup.wait.mail" = "Je Maurice is klaar.";
+"signup.wait.mail_detail" = "Open de link in de mail die je zojuist hebt ontvangen om binnen te komen.";
 "pairing.error.not_yet" = "%@ antwoordt nog niet op dit netwerk. Als deze Maurice net is gemaakt, kan dat een paar minuten duren: de app blijft het zelf proberen. Overschakelen van wifi naar mobiele data, of omgekeerd, helpt vaak.";
 "picker.invite_kept" = "Ga verder met je uitnodiging";
 "picker.invite_waiting" = "Je uitnodiging voor deze Maurice wacht op je.";
