@@ -1,5 +1,11 @@
 package eu.chezmaurice.maurice.onboarding
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,5 +37,11 @@ fun HouseholdsRefresh(session: Session) {
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Another household entered: does it still answer? The lists and the conversation say so if not.
+    val current = session.state.collectAsState().value.currentId
+    var entered by remember { mutableStateOf(current) }
+    LaunchedEffect(current) {
+        if (current != entered) { entered = current; session.refreshHouseholds() }
     }
 }

@@ -147,6 +147,34 @@ class HouseholdMoveTest {
         assertEquals("1", store.get("maurice.connect_disclosure.foyer.test"))
     }
 
+    /** maison.test is down and foyer.test answers: two households paired, no key held, nothing to follow. */
+    private fun twoHouseholds(): MemoryKeyValueStore {
+        val member = Member("u1", "Camille", "#3d6b4f")
+        val households = listOf(
+            Household("h1", "https://maison.test", "Maison", members = listOf(member), activeMemberId = "u1"),
+            Household("h2", "https://foyer.test", "Foyer", members = listOf(member), activeMemberId = "u1"),
+        )
+        return MemoryKeyValueStore().apply {
+            put("carnet.households", MauriceJson.encodeToString(ListSerializer(Household.serializer()), households))
+            put("carnet.currentHousehold", "h2")
+        }
+    }
+
+    @Test fun aHouseholdThatDoesNotAnswerWhileAnotherDoesIsMarked() = runBlocking {
+        val pair = keys()
+        val session = Session(twoHouseholds(), "carnet", network(pair, b64.encodeToString(rawPublic(pair))))
+        session.refreshHouseholds()
+        assertEquals(setOf("h1"), session.state.value.silentHouseholds)
+    }
+
+    @Test fun whenNoHouseholdAnswersNoneIsMarked() = runBlocking {
+        // This device's network, not theirs.
+        val nothing = HttpClient(MockEngine { throw java.io.IOException("offline") }) { expectSuccess = false; install(ContentNegotiation) { json(MauriceJson) }; install(HttpTimeout) }
+        val session = Session(twoHouseholds(), "carnet", nothing)
+        session.refreshHouseholds()
+        assertEquals(emptySet(), session.state.value.silentHouseholds)
+    }
+
     @Test fun anotherKeyIsNotFollowed() = runBlocking {
         val pinned = b64.encodeToString(rawPublic(keys()))
         val impostor = keys()

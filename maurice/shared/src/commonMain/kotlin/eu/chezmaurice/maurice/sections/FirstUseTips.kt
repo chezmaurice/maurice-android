@@ -74,6 +74,9 @@ val LocalTipStore = staticCompositionLocalOf<KeyValueStore?> { null }
  */
 val LocalHomeClear = compositionLocalOf { true }
 
+/** The household on screen did not answer when last asked, while another one did (`SessionState.silentHouseholds`). */
+val LocalHouseholdSilent = compositionLocalOf { false }
+
 /**
  * A first-use tip attached to what is drawn just before it, in the same
  * box: shown once per member on this device, the first time [isActive]

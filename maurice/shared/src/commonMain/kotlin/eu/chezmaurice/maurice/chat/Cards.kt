@@ -221,6 +221,7 @@ fun AnswerCards(
             "fact" -> FactCard(block.data, accent, decideFact)
             "review" -> ReviewCard(block.data)
             "document" -> DocumentCardView(block.data)
+            "page_offer" -> PageOfferCard(block.data, onSend)
         }
     }
 }
@@ -268,6 +269,30 @@ private fun CandidatesCard(data: JsonElement, serverUrl: String, onSend: (String
                     row.str("summary").takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 11.sp, color = theme.inkMute, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * An address Maurice was not allowed to open on his own — found in a note, a
+ * mail or a document (`PageOfferCard`; server: `pageOfferCard`). The address
+ * is shown whole, query and all, so nothing rides along unseen; the button
+ * sends it as the member's own message, which is what lets the server open
+ * it. No back-channel: the ask stays in the transcript.
+ */
+@Composable
+private fun PageOfferCard(data: JsonElement, onSend: (String) -> Unit) {
+    val theme = LocalMauriceTheme.current
+    val strings = LocalStrings.current
+    val url = data.str("url")
+    var sent by remember(url) { mutableStateOf(false) }
+    CardBox {
+        Text(L("page_offer.why"), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = theme.inkMute)
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            Text(url, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = theme.ink)
+        }
+        OutlinedButton(onClick = { sent = true; onSend(strings("page_offer.prefill", url)) }, enabled = !sent && url.isNotEmpty()) {
+            Text(L("page_offer.button"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = theme.ink.copy(alpha = if (sent || url.isEmpty()) 0.4f else 1f))
         }
     }
 }
