@@ -3,6 +3,7 @@ package eu.chezmaurice.maurice.platform
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
+import eu.chezmaurice.core.dictation.AacWriter
 import eu.chezmaurice.core.dictation.pcm16kWav
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -22,12 +23,12 @@ import androidx.core.content.ContextCompat
 import eu.chezmaurice.core.dictation.Recording
 import java.io.File
 
-/** AAC in MPEG-4, 16 kHz mono, ~32 kbit/s — what the iOS app sends (`audio/mp4`). */
 /**
- * A recording is AAC in an MP4, small to send. For the live way of dictating
- * the sound is also wanted as it comes: then it is read as PCM
- * (`AudioRecord`), handed on a tenth of a second at a time, and sent whole as
- * a WAV at the stop.
+ * A recording is AAC in MPEG-4, 16 kHz mono, ~32 kbit/s: what the iOS app
+ * sends (`audio/mp4`). For the live way of dictating the sound is also wanted
+ * as it comes: then it is read as PCM (`AudioRecord`), handed on a tenth of a
+ * second at a time, and written as the same AAC meanwhile (`AacWriter`). Should
+ * the device's encoder fail, the recording goes as a WAV instead.
  */
 private class AndroidRecorder(private val context: Context) : Recorder {
     private var recorder: MediaRecorder? = null
@@ -37,6 +38,8 @@ private class AndroidRecorder(private val context: Context) : Recorder {
     private var audio: AudioRecord? = null
     private var thread: Thread? = null
     private val pcm = ByteArrayOutputStream()
+    private var aac: AacWriter? = null
+    private var aacFile: File? = null
     @Volatile private var lastLevel = 0f
 
     override fun start(onPcm: ((ByteArray) -> Unit)?): Boolean = if (onPcm != null) startPcm(onPcm) else startFile()
@@ -65,6 +68,9 @@ private class AndroidRecorder(private val context: Context) : Recorder {
         check(a.state == AudioRecord.STATE_INITIALIZED)
         a.startRecording()
         synchronized(pcm) { pcm.reset() }
+        val out = File.createTempFile("dictation", ".m4a", context.cacheDir)
+        aacFile = out
+        aac = runCatching { AacWriter(out) }.getOrNull()
         audio = a; lastLevel = 0f
         thread = Thread {
             val buffer = ByteArray(3200) // 0.1 s
@@ -72,6 +78,8 @@ private class AndroidRecorder(private val context: Context) : Recorder {
                 val n = a.read(buffer, 0, buffer.size)
                 if (n <= 0) continue
                 synchronized(pcm) { pcm.write(buffer, 0, n) }
+                // Compressed as it comes; an encoder that fails is given up, the PCM stays.
+                aac?.let { w -> runCatching { w.write(buffer, n) }.onFailure { w.discard(); aac = null } }
                 val samples = ByteBuffer.wrap(buffer, 0, n).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                 var sum = 0.0
                 for (i in 0 until samples.remaining()) { val s = samples.get(i) / 32768.0; sum += s * s }
@@ -89,8 +97,14 @@ private class AndroidRecorder(private val context: Context) : Recorder {
             thread?.join(500); thread = null
             a.release()
             val data = synchronized(pcm) { pcm.toByteArray().also { pcm.reset() } }
+            val writer = aac; val f = aacFile
+            aac = null; aacFile = null
+            val compressed = writer != null && runCatching { writer.finish() }.getOrDefault(false)
+            val bytes = if (compressed && f != null) runCatching { f.readBytes() }.getOrNull()?.takeIf { it.isNotEmpty() } else null
+            f?.delete()
             if (data.isEmpty()) return null
-            return Recording(pcm16kWav(data), "audio/wav", data.size / (16_000.0 * 2))
+            val seconds = data.size / (16_000.0 * 2)
+            return if (bytes != null) Recording(bytes, "audio/mp4", seconds) else Recording(pcm16kWav(data), "audio/wav", seconds)
         }
         val r = recorder ?: return null
         val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
@@ -108,6 +122,8 @@ private class AndroidRecorder(private val context: Context) : Recorder {
             thread?.join(500); thread = null
             a.release()
             synchronized(pcm) { pcm.reset() }
+            aac?.discard(); aac = null
+            aacFile?.delete(); aacFile = null
         }
         runCatching { recorder?.stop() }
         recorder?.release(); recorder = null
