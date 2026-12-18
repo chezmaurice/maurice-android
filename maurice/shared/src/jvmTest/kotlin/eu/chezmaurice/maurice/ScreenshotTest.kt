@@ -99,14 +99,14 @@ class ScreenshotTest {
 
     @Test fun conversations() {
         val state = ChatState(conversations = conversations, activeId = "c1")
-        for (frame in listOf(Frames.smallPhone, Frames.phone)) for (look in listOf(Looks.day, Looks.night, Looks.bigText)) {
+        for (frame in listOf(Frames.smallPhone, Frames.phone)) for (look in listOf(Looks.day, Looks.night, Looks.bigText, Looks.hand, Looks.largestText)) {
             shots += snapshot("conversations", frame, look, home(state, showingChat = false))
         }
     }
 
     @Test fun chat() {
         val state = ChatState(conversations = conversations, activeId = "c1", messages = thread)
-        for (frame in Frames.all) for (look in listOf(Looks.day, Looks.night, Looks.bigText)) {
+        for (frame in Frames.all) for (look in listOf(Looks.day, Looks.night, Looks.bigText, Looks.hand, Looks.largestText)) {
             shots += snapshot("chat", frame, look, home(state))
         }
     }
