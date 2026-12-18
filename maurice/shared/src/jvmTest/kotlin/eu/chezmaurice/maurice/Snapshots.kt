@@ -25,12 +25,16 @@ object Frames {
 }
 
 /** How the member set their device up. */
-data class Look(val name: String, val palette: String, val fontScale: Float = 1f, val language: String = "fr")
+data class Look(val name: String, val palette: String, val fontScale: Float = 1f, val language: String = "fr", val handheld: Boolean = false)
 
 object Looks {
     val day = Look("day", "cream")
     val night = Look("night", "studio")
     val bigText = Look("bigtext", "cream", fontScale = 1.6f)
+    /** A phone or a tablet: the body of a conversation at its larger size. */
+    val hand = Look("hand", "cream", handheld = true)
+    /** The largest text size of Android, in the hand: labels held at their limit, replies not. */
+    val largestText = Look("largest", "cream", fontScale = 2f, handheld = true)
     val english = Look("en", "cream", language = "en")
 }
 
@@ -56,7 +60,7 @@ fun snapshot(name: String, frame: Frame, look: Look, content: @Composable () -> 
         height = (frame.height * density).toInt(),
         density = Density(density, look.fontScale),
     ) {
-        CompositionLocalProvider(LocalStrings provides strings(look.language)) {
+        CompositionLocalProvider(LocalStrings provides strings(look.language), eu.chezmaurice.ui.LocalHandheld provides look.handheld) {
             MauriceThemeProvider(look.palette) { content() }
         }
     }.use { scene ->
