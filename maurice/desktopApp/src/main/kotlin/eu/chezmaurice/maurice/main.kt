@@ -46,6 +46,8 @@ fun main() {
     if (System.getenv("MAURICE_SMOKE") != null) {
         Thread { Thread.sleep(8_000); println("smoke: window up"); exitProcess(0) }.apply { isDaemon = true }.start()
     }
+    val textScale = SystemTextSize.scale()
+    if (System.getenv("MAURICE_SMOKE") != null) println("smoke: text size $textScale")
     application {
         Window(
             onCloseRequest = ::exitApplication,
@@ -66,7 +68,12 @@ fun main() {
                 val answers = TitleBar.apply(window, theme)
                 if (System.getenv("MAURICE_SMOKE") != null) println("smoke: title bar $answers")
             }
-            MauriceApp(session)
+            // The text size set in Windows: labels follow it up to their limit, replies to the end.
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    if (textScale > 1f) androidx.compose.ui.unit.Density(density.density, density.fontScale * textScale) else density,
+            ) { MauriceApp(session) }
         }
     }
 }
