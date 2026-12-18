@@ -1,12 +1,19 @@
 package eu.chezmaurice.maurice
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.unit.Density
+import eu.chezmaurice.ui.CHROME_TEXT_LIMIT
+import eu.chezmaurice.ui.LocalHandheld
+import eu.chezmaurice.ui.LocalMemberTextDensity
 import eu.chezmaurice.core.session.DeviceInfo
 import eu.chezmaurice.core.session.AndroidPairings
 import eu.chezmaurice.core.session.PairingsChannels
@@ -57,6 +64,25 @@ class MauriceApplication : Application() {
 }
 
 class MainActivity : ComponentActivity() {
+    /**
+     * Labels and controls stop growing at the first of the largest text sizes, as on iOS: the
+     * activity's own configuration is held there, so that sheets and menus are too. Replies and
+     * the reader follow the member's real size, handed in below.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        val configuration = Configuration(newBase.resources.configuration)
+        super.attachBaseContext(
+            if (configuration.fontScale <= CHROME_TEXT_LIMIT) newBase
+            else newBase.createConfigurationContext(configuration.apply { fontScale = CHROME_TEXT_LIMIT }),
+        )
+    }
+
+    /** The density at the text size the member set in the system, past the limit of the labels. */
+    private fun memberTextDensity(): Density {
+        val configuration = Configuration(resources.configuration).apply { fontScale = Resources.getSystem().configuration.fontScale }
+        return Density(createConfigurationContext(configuration))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -68,8 +94,13 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) takeIntent(intent)
         // What the household admin may buy here: Google Play in the play build, nothing otherwise.
         val billing = billingChannel(this)
+        val memberText = memberTextDensity()
         setContent {
-            androidx.compose.runtime.CompositionLocalProvider(eu.chezmaurice.maurice.store.LocalBilling provides billing) { MauriceApp(session) }
+            androidx.compose.runtime.CompositionLocalProvider(
+                eu.chezmaurice.maurice.store.LocalBilling provides billing,
+                LocalMemberTextDensity provides memberText,
+                LocalHandheld provides true,
+            ) { MauriceApp(session) }
         }
     }
 

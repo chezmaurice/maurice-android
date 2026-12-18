@@ -186,22 +186,25 @@ fun HighlightableText(
         Column(modifier.fillMaxSize().verticalScroll(scroll)) {
             if (topInset > 0.dp) Spacer(Modifier.height(topInset))
             header?.let { Column(Modifier.padding(horizontal = sideInset)) { it() } }
-            BasicTextField(
-                value = TextFieldValue(annotated, selection),
-                onValueChange = { v ->
-                    val was = selection
-                    selection = v.selection
-                    // A tap, not the release of a selection: on a highlight, open it.
-                    if (v.selection.collapsed && was.collapsed) {
-                        highlights.firstOrNull { it.covers(v.selection.start) }?.let { focus.clearFocus(); tapped(it) }
-                    }
-                },
-                readOnly = true,
-                textStyle = UiTextStyle(fontSize = fontSize.sp, lineHeight = 1.55.em, color = theme.ink, letterSpacing = (-0.2).sp),
-                cursorBrush = SolidColor(Color.Transparent),
-                onTextLayout = { layout = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = sideInset).onGloballyPositioned { textTop = it.positionInParent().y },
-            )
+            // The page follows the member's text size past where the labels stop, as a reply does.
+            eu.chezmaurice.ui.RunningText {
+                BasicTextField(
+                    value = TextFieldValue(annotated, selection),
+                    onValueChange = { v ->
+                        val was = selection
+                        selection = v.selection
+                        // A tap, not the release of a selection: on a highlight, open it.
+                        if (v.selection.collapsed && was.collapsed) {
+                            highlights.firstOrNull { it.covers(v.selection.start) }?.let { focus.clearFocus(); tapped(it) }
+                        }
+                    },
+                    readOnly = true,
+                    textStyle = UiTextStyle(fontSize = fontSize.sp, lineHeight = 1.55.em, color = theme.ink, letterSpacing = (-0.2).sp),
+                    cursorBrush = SolidColor(Color.Transparent),
+                    onTextLayout = { layout = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = sideInset).onGloballyPositioned { textTop = it.positionInParent().y },
+                )
+            }
             Spacer(Modifier.height(bottomInset))
         }
     }

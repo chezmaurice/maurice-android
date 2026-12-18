@@ -1110,7 +1110,8 @@ private fun Composer(
                 }
             }
             // About two lines tall, growing to ten before it scrolls.
-            val style = TextStyle(fontSize = 17.sp, color = theme.ink)
+            // `kComposerFont` on iOS: 18.5 in the hand.
+            val style = TextStyle(fontSize = if (eu.chezmaurice.ui.LocalHandheld.current) 18.5.sp else 17.sp, color = theme.ink)
             // The field's own value, for its caret and an input method's
             // composition (Enter must not send while one is under way);
             // `text` stays the draft, and the field follows it when it is set

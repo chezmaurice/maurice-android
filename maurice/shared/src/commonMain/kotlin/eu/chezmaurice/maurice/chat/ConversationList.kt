@@ -234,7 +234,8 @@ private fun ConversationRow(conversation: Conversation, domain: Domain?, selecte
             if (domain != null) DomainMark(domain, size = 26.dp, radius = 8.dp)
             Text(
                 conversation.title?.takeIf { it.isNotBlank() } ?: L("sidebar.new_conversation"),
-                color = theme.ink, fontSize = 14.sp,
+                // 17 under the finger, as the iOS sidebar; a window keeps its denser list.
+                color = theme.ink, fontSize = if (touch) 17.sp else 14.sp,
                 fontWeight = if (conversation.unread == true) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )

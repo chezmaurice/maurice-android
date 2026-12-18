@@ -133,6 +133,6 @@ fun MauriceThemeProvider(paletteId: String = "auto", content: @Composable () -> 
         )
     }
     CompositionLocalProvider(LocalMauriceTheme provides theme) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme) { MemberTextSize(content) }
     }
 }
