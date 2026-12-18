@@ -715,13 +715,16 @@ class Session(
 
     /**
      * Tells the household's server what this app runs on, when one of those
-     * things changed or a week after it last said so. The id is one this
-     * install made up.
+     * things changed, at each new sign-in, or a week after it last said so.
+     * The id is one this install made up. The sign-in is part of what is
+     * compared (a short print of the session token, never the token): a new
+     * session says so at once, which is what ties it to this install in the
+     * member's list of devices.
      */
     private suspend fun reportDevice(api: ApiClient, memberId: String) {
         val d = device ?: return
         val installId = store.get("$prefix.installId") ?: newId().lowercase().also { store.put("$prefix.installId", it) }
-        val signature = listOf(d.platform, d.model.orEmpty(), d.osVersion.orEmpty(), d.appVersion.orEmpty()).joinToString("|")
+        val signature = listOf(d.platform, d.model.orEmpty(), d.osVersion.orEmpty(), d.appVersion.orEmpty(), signInPrint(api.token)).joinToString("|")
         val sigKey = "$prefix.device.$memberId.sent"
         val atKey = "$prefix.device.$memberId.sentAt"
         val now = kotlin.time.Clock.System.now().epochSeconds
@@ -741,6 +744,9 @@ class Session(
             store.put(atKey, now.toString())
         }
     }
+
+    /** Eight hex digits that change with the session token and say nothing of it. */
+    internal fun signInPrint(token: String?): String = token.orEmpty().hashCode().toUInt().toString(16).padStart(8, '0')
 
     private fun localPrefs(): Prefs {
         val memberId = _state.value.activeMember?.id ?: return Prefs()

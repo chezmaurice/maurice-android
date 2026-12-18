@@ -17,6 +17,10 @@ too: its pointer is a `maurice-ios` commit, `scripts/ios-delta.sh` lists what to
 On 18 December 2026 every commit after `453b8aa` was gone through against the code here, and what
 had been left behind carried over (see *Ported in December 2026*).
 
+**Ahead of the mark:** Settings regrouped (below) was carried over on 18 December 2026 from the
+iOS branch `settings-tidy` before it was committed; the mark moves, and
+`parity/golden/maurice/strings-table.json` is generated again, once it is on iOS `main`.
+
 **Waiting:** `cb584c7` (text follows the member's text size: on the branch `text-size`, not
 merged yet); and, of `a6864e7`, Carnet's own microphones (the share sheet, a note): they still
 send the recording at the stop whatever the way chosen, where iOS's follow the choice.
@@ -107,6 +111,7 @@ here on purpose, or because the platform does.
 
 | iOS commit | what |
 |---|---|
+| `settings-tidy` (Maurice, 18 Dec 2026, not committed on iOS yet) | Settings, regrouped. The index is five groups: the household (which one, the member's devices, inviting a guest, the budget, the admin's members, models and password, the subscription, the reports), *What Maurice can read* (files, mail, contacts, tools, import, in one card), *Site and access* (the site, the token), *Preferences* (language, appearance, dictation, the cost of each reply) and *Privacy and safety* (my data, report a concern). Appearance is chosen in its row, light, dark or following the device: one light palette (cream) and one dark (studio) are left, and a stored name of a former palette still means light or dark (`Palettes.normalized`). The mark of Maurice at work is the halo alone, no longer chosen (`ThinkingPulsePreference` is gone). Adding a device of one's own, or the browser, is in *My devices*, under the list. Here Dictation shows only where the household offers the live way, as before. |
 | `1723bc1`, `a6864e7` (Maurice, 17–18 Dec 2026) | Dictation, the live way. A household that says `realtime` (`GET /api/dictation`) can write while the member speaks: `LiveDictation` opens `/api/dictation/live`, sends the microphone as 16 kHz mono PCM a tenth of a second at a time (`Recorder.start(onPcm)`; on Android `AudioRecord`, the recording then going whole as a WAV), and writes each `text` into the field after what was there, which is read-only meanwhile. At the stop the whole recording is heard once more (`POST /api/dictation`) and that text stays; the live one stands in if the server could not. The way is asked at the first tap on the composer's microphone (`DictationChoiceSheet`) and changed in Settings → Dictation, kept under iOS's key (`maurice.dictationMode`). Two ways here, not three: there is no recogniser on the device (no Google service), so *On this device* is not offered, *Corrected* writes nothing before the stop (its own sentence, `dictation.choice.corrected.body.android`), and a household without `realtime` is asked nothing. |
 | `5587b07`, `7359e56` (Maurice, 9 Dec 2026) | The household's AI provider. The sign-up form lists Lyceum, Mistral and Scaleway alphabetically, checks none and requires one (`provider` in the tower's form). Settings → Models gains an *AI provider* group for the admin of a hosted household (`GET`/`POST /api/admin/provider`, read on its own, followed every two seconds while `pending`; 429 and 503 say so in their own words). The consent screen shows each provider's mark and what it receives (`uses`). Lyceum joins the provider marks. Here the marks are the palette's coloured squares, not the logos iOS draws. |
 | `5cf7ef6` (Maurice, 8 Dec 2026) | The sign-up's polling secret is kept with the session's secrets (`SignupPoll`, `putSecret`); one an earlier version left in the preferences moves there on the first read. |

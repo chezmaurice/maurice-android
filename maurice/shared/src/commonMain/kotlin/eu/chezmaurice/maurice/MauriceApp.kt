@@ -69,8 +69,6 @@ fun MauriceApp(session: Session) {
     val strings by produceState<Strings?>(null, prefs.locale) { value = loadMauriceStrings(prefs.locale) }
     val state by session.state.collectAsState()
     val scope = rememberCoroutineScope()
-    // The pulse on the activity line: a device preference, chosen in Settings.
-    val pulse = remember(session) { eu.chezmaurice.core.settings.ThinkingPulsePreference(session.store) }
     eu.chezmaurice.maurice.onboarding.InvitationLinks.Handle(session)
     HouseholdImageLoader(session)
     eu.chezmaurice.maurice.onboarding.HouseholdsRefresh(session)
@@ -90,7 +88,7 @@ fun MauriceApp(session: Session) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 return@Box
             }
-            CompositionLocalProvider(LocalStrings provides loaded, eu.chezmaurice.maurice.chat.LocalThinkingPulse provides pulse) {
+            CompositionLocalProvider(LocalStrings provides loaded) {
                 val household = state.current
                 val member = state.activeMember
                 // Asked once per server, of members who do not run it.
