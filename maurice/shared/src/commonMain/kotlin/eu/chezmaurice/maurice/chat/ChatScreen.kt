@@ -394,7 +394,13 @@ private fun ConversationPane(
             } }
         }
 
-        state.error?.let { error ->
+        // This household does not answer, while another one does: said in its own words rather than
+        // as a network hiccup or a gateway's error page.
+        if (eu.chezmaurice.maurice.sections.LocalHouseholdSilent.current) Text(
+            L("household.silent.notice"), fontSize = 12.sp, color = theme.inkSoft,
+            modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp)).background(theme.surfaceAlt).padding(horizontal = 12.dp, vertical = 6.dp),
+        ) else state.error?.let { error ->
             val strings = LocalStrings.current
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 16.dp, vertical = 8.dp),

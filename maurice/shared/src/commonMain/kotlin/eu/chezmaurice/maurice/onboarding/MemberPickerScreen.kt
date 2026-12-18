@@ -318,6 +318,7 @@ fun MemberPickerScreen(session: Session, household: Household) {
 private fun HouseholdMenu(session: Session, household: Household, onAdd: () -> Unit) {
     val theme = LocalMauriceTheme.current
     val households = session.state.collectAsState().value.households
+    val silent = session.state.collectAsState().value.silentHouseholds
     var open by remember { mutableStateOf(false) }
     Box {
         Row(Modifier.clip(CircleShape).clickable { open = true }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -329,7 +330,8 @@ private fun HouseholdMenu(session: Session, household: Household, onAdd: () -> U
         }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = theme.surface) {
             for (h in households) androidx.compose.material3.DropdownMenuItem(
-                text = { Text(h.name) },
+                // One that did not answer when last asked, while another did, says so.
+                text = { Text(if (h.id != household.id && h.id in silent) "${h.name} · ${L("household.silent")}" else h.name) },
                 leadingIcon = { if (h.id == household.id) Icon(eu.chezmaurice.ui.DomainGlyphs.of("checkmark"), null, tint = theme.ink, modifier = Modifier.size(16.dp)) },
                 onClick = { open = false; session.selectHousehold(h.id) },
             )

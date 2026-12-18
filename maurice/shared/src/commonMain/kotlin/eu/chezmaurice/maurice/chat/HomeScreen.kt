@@ -214,6 +214,7 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         // The consent question comes with the server's answer, a moment after the home screen.
         eu.chezmaurice.maurice.sections.LocalHomeClear provides
             ((consentState.loaded || consentState.unsupported) && !consentState.showsQuestion && !showSettings),
+        eu.chezmaurice.maurice.sections.LocalHouseholdSilent provides (household.id in session.state.collectAsState().value.silentHouseholds),
         LocalBudget provides budget,
         LocalOpenBudget provides openBudget,
         LocalAppLanguage provides appLanguage(session),

@@ -90,6 +90,13 @@ data class SessionState(
     val currentId: String? = null,
     /** A household whose session the server just revoked (401): the picker says so. */
     val endedHouseholdId: String? = null,
+    /**
+     * The households that did not answer when last asked ([Session.refreshHouseholds])
+     * while another did: suspended, closed, or a machine at home that is off.
+     * Not kept between launches. When none answers, none is marked: that is
+     * this device's network, not theirs.
+     */
+    val silentHouseholds: Set<String> = emptySet(),
 ) {
     val current: Household? get() = households.firstOrNull { it.id == currentId }
     /** Signed in: a current household with an active member. */
@@ -292,6 +299,9 @@ class Session(
                 HouseholdUpdate(h.id, health, movedTo, if (prefix == "maurice") unread(h, url) else null)
             }
         }.awaitAll()
+        val silent = updates.filter { it.health == null }.map { it.id }.toSet()
+        val marked = if (silent.size < updates.size) silent else emptySet()
+        if (marked != _state.value.silentHouseholds) _state.update { it.copy(silentHouseholds = marked) }
         for ((id, health, found, unread) in updates) {
             val before = household(id) ?: continue
             // Already paired there under another entry: leave both as they are.

@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
@@ -528,18 +529,21 @@ private fun HouseholdPane(session: Session, onClose: () -> Unit) {
     SetCard {
         for (h in state.households) {
             val active = h.id == state.currentId
+            // It did not answer when last asked, while another did. Entering stays possible: a machine at home may only be off for the night.
+            val silent = h.id in state.silentHouseholds
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 50.dp).background(if (active) accent.copy(alpha = 0.08f) else Color.Transparent)
                     .clickable { onClose(); if (!active) session.selectHousehold(h.id) }.padding(horizontal = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(hexColor(h.color, theme.inkSoft).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(30.dp).graphicsLayer { alpha = if (silent) 0.4f else 1f }.clip(RoundedCornerShape(9.dp)).background(hexColor(h.color, theme.inkSoft).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                     BoaterHat(size = 18.dp, color = hexColor(h.color, theme.ink))
                 }
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(h.name, fontSize = 13.5.sp, color = theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(h.serverUrl.substringAfter("://").trimEnd('/'), fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, color = theme.inkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(h.name, fontSize = 13.5.sp, color = if (silent) theme.inkMute else theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (silent) Text(L("household.silent"), fontSize = 10.5.sp, color = Color(0xFFE08A1E), maxLines = 1)
+                    else Text(h.serverUrl.substringAfter("://").trimEnd('/'), fontFamily = FontFamily.Monospace, fontSize = 10.5.sp, color = theme.inkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 // Its unread conversations, in the household's colour (HouseholdRow on iOS).
                 h.unread?.takeIf { it > 0 }?.let { n ->
