@@ -86,7 +86,7 @@ import eu.chezmaurice.maurice.budget.LocalBudget
 import eu.chezmaurice.maurice.budget.budgetValue
 
 /** The detail panes, one tap from the index. */
-enum class Pane { Appearance, Language, Household, Devices, Members, Models, AdminPassword, Reports, Garden, Token, Files, Import, Mail, Contacts, Tools, MyData, Budget, Safety, Dictation }
+enum class Pane { Language, Household, Devices, Members, Models, AdminPassword, Reports, Garden, Token, Files, Import, Mail, Contacts, Tools, MyData, Budget, Safety, Dictation }
 
 private val LOCALES = listOf(null to "", "en" to "English", "fr" to "Français", "it" to "Italiano", "de" to "Deutsch", "es" to "Español", "pt" to "Português", "nl" to "Nederlands")
 
@@ -125,11 +125,10 @@ fun SettingsScreen(session: Session, household: Household, member: Member, initi
                     SetDetailHeader(title(current), back = L("settings.title"), onBack = { pane = null }, onClose = onClose)
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 14.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         when (current) {
-                            Pane.Appearance -> AppearancePane(session)
                             Pane.Language -> LanguagePane(session)
                             Pane.Dictation -> DictationPane(session)
                             Pane.Household -> HouseholdPane(session, onClose)
-                            Pane.Devices -> DevicesPane(session)
+                            Pane.Devices -> { DevicesPane(session); if (member.role != Role.Guest) AddOwnDevice(session, household) }
                             Pane.Garden -> GardenPane(session)
                             Pane.Token -> TokenPane(session)
                             Pane.Safety -> SafetyPane()
@@ -156,9 +155,8 @@ fun SettingsScreen(session: Session, household: Household, member: Member, initi
 
 @Composable
 private fun title(p: Pane): String = when (p) {
-    Pane.Appearance -> L("settings.palette.title")
     Pane.Language -> L("settings.locale.title")
-    Pane.Dictation -> dictationTitle()
+    Pane.Dictation -> L("settings.dictation.title")
     Pane.Household -> L("foyer.switch_title")
     Pane.Devices -> L("mydevices.title")
     Pane.Members -> L("members.title")
@@ -195,10 +193,7 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val summary = rememberSettingsSummary(session, guest)
-    var ownDeviceCode by remember { mutableStateOf<OpenInvite?>(null) }
     var ownDeviceError by remember { mutableStateOf<String?>(null) }
-    // The same code for the browser extension, shown as a link to paste rather than a QR.
-    var ownDeviceForBrowser by remember { mutableStateOf(false) }
     // A friend from another household, invited as a guest (GuestInvite): the row goes once the server says no.
     var guestCode by remember { mutableStateOf<GuestInvite.Code?>(null) }
     var guestRefused by remember { mutableStateOf(GuestInvite.isRefused(household.serverUrl, member.id)) }
@@ -208,135 +203,107 @@ private fun Root(session: Session, household: Household, member: Member, onPane:
             lines = listOf(L("guest_invite.sees_only_you"), L("guest_invite.maurice")),
         ) { guestCode = null }
     }
-    ownDeviceCode?.let { code ->
-        val api = remember(code.code) { session.api()?.let(::SettingsApi) }
-        InviteDialog(
-            Invitation(household.serverUrl, code.code), L(if (ownDeviceForBrowser) "browser.connect" else "devices.add.sheet_title"), code.expiresAt, onRevoke = null,
-            watch = { api?.ownDeviceCodeState(code.code) },
-            lines = if (ownDeviceForBrowser) listOf(L("browser.connect.line")) else emptyList(), forBrowser = ownDeviceForBrowser,
-        ) { ownDeviceCode = null }
-    }
     Column(Modifier.fillMaxSize()) {
         SetHeader(L("settings.title"), onClose)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 14.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Identity(session, household, member, onSwitch = { onClose(); session.switchMember() })
 
-            // Which household, right under who: the two "who/where am I" together.
+            // This household: which one the device talks to, the member's devices, and what its admin runs from here.
             SetGroup(L("foyer.switch_overline")) {
                 SetCard {
                     IndexRow("house", L("foyer.switch_title"), household.name) { onPane(Pane.Household) }
-                    // The devices signed in as this member, and signing one out from here (DevicesView).
+                    // The devices signed in as this member; adding one, or a browser, is in the pane.
                     SetDivider()
                     IndexRow("laptopcomputer.and.iphone", L("mydevices.title")) { onPane(Pane.Devices) }
-                    // Any member but a guest brings in another device of theirs, as on iOS.
-                    if (!guest) {
+                    // A friend from another household, as a guest who sees only this member. Gone once the server says no.
+                    if (!guest && !guestRefused) {
                         SetDivider()
-                        fun addOwnDevice(browser: Boolean) = scope.launch {
-                            ownDeviceError = null
-                            val code = runCatching { session.api()?.let(::SettingsApi)?.ownDeviceCode() }
-                                .onFailure { ownDeviceError = it.shownMessage() }.getOrNull()
-                            if (code != null) { ownDeviceForBrowser = browser; ownDeviceCode = code }
-                        }
-                        IndexRow("plus.rectangle.on.rectangle", L("devices.add")) { addOwnDevice(browser = false) }
-                        // The "Save to Carnet" extension: the same code, pasted as a link rather than scanned.
-                        SetDivider()
-                        IndexRow("safari", L("browser.connect")) { addOwnDevice(browser = true) }
-                        if (!guestRefused) {
-                            SetDivider()
-                            IndexRow("person.badge.plus", L("guest_invite.title")) {
-                                scope.launch {
-                                    ownDeviceError = null
-                                    val api = session.api() ?: return@launch
-                                    when (val outcome = GuestInvite.create(api, household.serverUrl, member.id)) {
-                                        is GuestInvite.Outcome.Issued -> guestCode = outcome.code
-                                        GuestInvite.Outcome.NotAllowed -> guestRefused = true
-                                        is GuestInvite.Outcome.Failed -> ownDeviceError = outcome.error.shownMessage()
-                                    }
+                        IndexRow("person.badge.plus", L("guest_invite.title")) {
+                            scope.launch {
+                                ownDeviceError = null
+                                val api = session.api() ?: return@launch
+                                when (val outcome = GuestInvite.create(api, household.serverUrl, member.id)) {
+                                    is GuestInvite.Outcome.Issued -> guestCode = outcome.code
+                                    GuestInvite.Outcome.NotAllowed -> guestRefused = true
+                                    is GuestInvite.Outcome.Failed -> ownDeviceError = outcome.error.shownMessage()
                                 }
                             }
                         }
                     }
+                    // What is left of the household's budget — never an amount here; not shown when there is none.
+                    LocalBudget.current?.let { store ->
+                        val budget by store.state.collectAsState()
+                        if (budget.isLimited) {
+                            SetDivider()
+                            IndexRow("chart.pie", L("budget.title"), budgetValue(budget.left), trailing = { BudgetRing(budget.left, size = 18.dp) }) { onPane(Pane.Budget) }
+                        }
+                    }
+                    // The admin's: who is in, the models, the password.
                     if (member.role == Role.Admin) {
                         SetDivider(); IndexRow("person.2", L("members.title")) { onPane(Pane.Members) }
-                        // The household's model, and the ones offered beside it.
                         SetDivider(); IndexRow("cpu", L("models.title")) { onPane(Pane.Models) }
                         SetDivider(); IndexRow("lock", L("password.title")) { onPane(Pane.AdminPassword) }
-                        // The admin's queue, where replies of Maurice's reported from private conversations land too.
+                    }
+                    // The admin's queue, where replies of Maurice's reported from private conversations land too.
+                    if (member.role == Role.Admin) {
                         SetDivider(); IndexRow("flag", L("report.ai.queue.open")) { onPane(Pane.Reports) }
                     }
                 }
                 ownDeviceError?.let { Text(it, fontSize = 11.5.sp, color = Color(0xFFC0392B)) }
             }
-            SetCard {
-                IndexRow("globe", L("settings.locale.title"), LOCALES.firstOrNull { it.first == prefs.locale }?.second?.ifEmpty { null } ?: L("settings.locale.system")) { onPane(Pane.Language) }
-                SetDivider()
-                IndexRow("paintpalette", L("settings.palette.title"), appearanceValue(prefs)) { onPane(Pane.Appearance) }
-                // The way of dictating, where the household offers more than one.
-                val dictation = rememberDictationOffer(session)
-                if (dictation?.realtime == true) {
-                    SetDivider()
-                    val mode = eu.chezmaurice.maurice.chat.DictationMode.of(session.store)
-                    IndexRow("mic", dictationTitle(), mode?.let { L("dictation.choice.${it.id}.title") }) { onPane(Pane.Dictation) }
-                }
-            }
-            // Guests have no library, mail, or history here.
+            // What the member gives Maurice to work from: their files, mail, address books, own tool
+            // servers and the history they bring from other assistants. Guests have none.
             if (!guest) {
-                SetGroup(L("settings.files.group")) {
-                    SetCard { IndexRow("folder", L("settings.files.title"), summary.files) { onPane(Pane.Files) } }
-                }
-                SetGroup(L("mail.group")) {
+                SetGroup(L("settings.group.sources")) {
                     SetCard {
+                        IndexRow("folder", L("settings.files.title"), summary.files) { onPane(Pane.Files) }
+                        SetDivider()
                         IndexRow("envelope", L("mail.title"), summary.mail) { onPane(Pane.Mail) }
                         SetDivider()
                         IndexRow("person.crop.circle", L("contacts.title"), summary.contacts) { onPane(Pane.Contacts) }
+                        SetDivider()
+                        IndexRow("puzzlepiece.extension", L("mytools.title"), summary.tools) { onPane(Pane.Tools) }
+                        SetDivider()
+                        IndexRow("square.and.arrow.down", L("settings.import.title"), summary.import) { onPane(Pane.Import) }
                     }
-                    SetCaption(L("mail.caption"))
-                }
-                // Their own tools: MCP servers they connect themselves, which only their conversations hold.
-                SetGroup(L("mytools.group")) {
-                    SetCard { IndexRow("puzzlepiece.extension", L("mytools.title"), summary.tools) { onPane(Pane.Tools) } }
-                    SetCaption(L("mytools.caption"))
-                }
-                SetGroup(L("settings.import.group")) {
-                    SetCard { IndexRow("square.and.arrow.down", L("settings.import.title"), summary.import) { onPane(Pane.Import) } }
-                    SetCaption(L("settings.import.caption"))
                 }
             }
-            SetGroup(L("settings.garden.title")) {
+            // Their site (opened and themed from its pane) and the token other programs reach this Maurice with.
+            SetGroup(L("settings.group.access")) {
                 SetCard {
-                    IndexRow("leaf", L("settings.garden.webtheme"), summary.webThemeLabel(prefs.webTheme)) { onPane(Pane.Garden) }
+                    IndexRow("leaf", L("settings.garden.title"), summary.webThemeLabel(prefs.webTheme)) { onPane(Pane.Garden) }
                     SetDivider()
-                    IndexRow("arrow.up.forward.square", L("settings.garden.open"), L("settings.garden.signedin"), trailing = { Text("↗", color = legible(LocalAccent.current, LocalMauriceTheme.current.isDark)) }) {
-                        scope.launch { session.signedInUrl(theme = prefs.webTheme)?.let(uri::openUri) }
+                    IndexRow("key", L("settings.mcp.token"), summary.maskedToken, valueMono = true) { onPane(Pane.Token) }
+                }
+            }
+            // How the app looks, speaks and listens on this device.
+            SetGroup(L("settings.group.prefs")) {
+                SetCard {
+                    IndexRow("globe", L("settings.locale.title"), LOCALES.firstOrNull { it.first == prefs.locale }?.second?.ifEmpty { null } ?: L("settings.locale.system")) { onPane(Pane.Language) }
+                    SetDivider()
+                    AppearanceRow(session)
+                    // The way of dictating, where the household offers more than one.
+                    val dictation = rememberDictationOffer(session)
+                    if (dictation?.realtime == true) {
+                        SetDivider()
+                        val mode = eu.chezmaurice.maurice.chat.DictationMode.of(session.store)
+                        IndexRow("mic", L("settings.dictation.title"), mode?.let { L("dictation.choice.${it.id}.title") }) { onPane(Pane.Dictation) }
                     }
+                    SetDivider()
+                    TurnCostRow(session.store)
                 }
+                SetCaption(L("settings.turncost.caption"))
             }
-            SetGroup(L("settings.mcp.title")) {
-                SetCard { IndexRow("key", L("settings.mcp.token"), summary.maskedToken, valueMono = true) { onPane(Pane.Token) } }
-                SetCaption(L("settings.mcp.copyhint"))
-            }
-            // What is left of the household's budget — never an amount here;
-            // not shown when the household holds none.
-            LocalBudget.current?.let { store ->
-                val budget by store.state.collectAsState()
-                if (budget.isLimited) SetGroup(L("budget.group")) {
-                    SetCard { IndexRow("chart.pie", L("budget.title"), budgetValue(budget.left), trailing = { BudgetRing(budget.left, size = 18.dp) }) { onPane(Pane.Budget) } }
-                }
-            }
-            TurnCostGroup(session.store)
-            PulseGroup()
-            // What the server holds of this member: theirs to take, bring back, or erase.
-            SetGroup(L("mydata.group")) {
+            // What the server holds of this member: theirs to take, bring back, or erase. And where to report.
+            SetGroup(L("settings.group.privacy")) {
                 // The orange dot while a line of the register of interventions is unread.
                 val unread = (LocalInterventions.current?.unread ?: 0) > 0
                 SetCard {
                     IndexRow("externaldrive", L("mydata.title"), trailing = if (unread) ({ InterventionDot(size = 8.dp) }) else null) { onPane(Pane.MyData) }
+                    SetDivider()
+                    IndexRow("exclamationmark.shield", L("settings.safety.report")) { onPane(Pane.Safety) }
                 }
                 SetCaption(L("mydata.index_caption"))
-            }
-            SetGroup("Safety") {
-                SetCard { IndexRow("exclamationmark.shield", "Report a concern / Safety") { onPane(Pane.Safety) } }
-                SetCaption("Report room content to the operator from a message's menu. To report this server, or for child-safety, use the options here.")
             }
         }
         Footer(session, household)
@@ -381,17 +348,6 @@ private fun rememberSettingsSummary(session: Session, guest: Boolean): SettingsS
 }
 
 internal fun mask(token: String) = if (token.length > 8) "maur_****" + token.takeLast(8) else token
-
-@Composable
-private fun appearanceValue(prefs: Prefs): String {
-    val mode = when {
-        prefs.palette == "auto" -> L("settings.palette.auto")
-        Palettes.dark.any { it.id == prefs.palette } -> L("settings.palette.mode_dark")
-        else -> L("settings.palette.mode_light")
-    }
-    val label = Palettes.all.firstOrNull { it.id == prefs.palette }?.label
-    return if (label != null) "$mode · $label" else mode
-}
 
 /** Who is here: the photo (tap to change), the name, the way to another member. */
 @Composable
@@ -465,54 +421,70 @@ private fun Footer(session: Session, household: Household) {
 
 // ── Panes ──────────────────────────────────────────────────
 
+/**
+ * Light, dark or following the device, chosen in the row itself; the control drops under the
+ * label where the two do not fit on one line.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AppearancePane(session: Session) {
-    val prefs by session.prefs.collectAsState()
-    val scope = rememberCoroutineScope()
-    fun set(palette: String) = scope.launch { session.setPrefs(prefs.copy(palette = palette)) }
-    val mode = when {
-        prefs.palette == "auto" -> "auto"
-        Palettes.dark.any { it.id == prefs.palette } -> "dark"
-        else -> "light"
-    }
-    eu.chezmaurice.maurice.composer.Segmented(
-        listOf("auto" to L("settings.palette.auto"), "light" to L("settings.palette.mode_light"), "dark" to L("settings.palette.mode_dark")), mode,
-    ) { m ->
-        when (m) {
-            "auto" -> set("auto")
-            "light" -> if (Palettes.light.none { it.id == prefs.palette }) set("cream")
-            "dark" -> if (Palettes.dark.none { it.id == prefs.palette }) set("studio")
-        }
-    }
-    for ((kicker, palettes) in listOf(L("settings.palette.light") to Palettes.light, L("settings.palette.dark") to Palettes.dark)) {
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            SetKicker(kicker)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in palettes) Swatch(p, prefs.palette == p.id) { set(p.id) }
-            }
-        }
-    }
-    SetCaption(L("settings.palette.auto_hint"))
-}
-
-@Composable
-private fun Swatch(p: Palette, selected: Boolean, onClick: () -> Unit) {
+private fun AppearanceRow(session: Session) {
     val theme = LocalMauriceTheme.current
     val accent = LocalAccent.current
-    Column(Modifier.width(58.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val ink = if (p.isDark) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.5f)
-        Box(
-            Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(6.dp)).background(p.surface)
-                .border(if (selected) 2.dp else 0.5.dp, if (selected) accent else if (p.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f), RoundedCornerShape(6.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.5.dp)) {
-                Box(Modifier.size(20.dp, 2.dp).background(ink))
-                Box(Modifier.size(14.dp, 1.5.dp).background(ink.copy(alpha = 0.5f)))
+    val prefs by session.prefs.collectAsState()
+    val scope = rememberCoroutineScope()
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                Icon(DomainGlyphs.of("paintpalette"), null, tint = legible(accent, theme.isDark), modifier = Modifier.size(15.dp))
             }
+            Spacer(Modifier.width(11.dp))
+            Text(L("settings.palette.title"), fontSize = 13.5.sp, color = theme.ink, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
         }
-        Text(p.label, fontSize = 9.sp, color = if (selected) theme.ink else theme.inkMute, maxLines = 1)
+        eu.chezmaurice.maurice.composer.Segmented(
+            listOf("auto" to L("settings.palette.auto"), Palettes.light.id to L("settings.palette.mode_light"), Palettes.dark.id to L("settings.palette.mode_dark")),
+            Palettes.normalized(prefs.palette),
+        ) { chosen -> scope.launch { session.setPrefs(prefs.copy(palette = chosen)) } }
+    }
+}
+
+/**
+ * Another device of this member's, or their browser, each with a short-lived code: under the
+ * list of the devices already signed in.
+ */
+@Composable
+private fun AddOwnDevice(session: Session, household: Household) {
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf<OpenInvite?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    // The same code for the browser extension, shown as a link to paste rather than a QR.
+    var forBrowser by remember { mutableStateOf(false) }
+    code?.let { issued ->
+        val api = remember(issued.code) { session.api()?.let(::SettingsApi) }
+        InviteDialog(
+            Invitation(household.serverUrl, issued.code), L(if (forBrowser) "browser.connect" else "devices.add.sheet_title"), issued.expiresAt, onRevoke = null,
+            watch = { api?.ownDeviceCodeState(issued.code) },
+            lines = if (forBrowser) listOf(L("browser.connect.line")) else emptyList(), forBrowser = forBrowser,
+        ) { code = null }
+    }
+    fun add(browser: Boolean) = scope.launch {
+        error = null
+        val issued = runCatching { session.api()?.let(::SettingsApi)?.ownDeviceCode() }
+            .onFailure { error = it.shownMessage() }.getOrNull()
+        if (issued != null) { forBrowser = browser; code = issued }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SetCard {
+            IndexRow("plus.rectangle.on.rectangle", L("devices.add")) { add(browser = false) }
+            // The "Save to Carnet" extension: the same code, pasted as a link rather than scanned.
+            SetDivider()
+            IndexRow("safari", L("browser.connect")) { add(browser = true) }
+        }
+        error?.let { Text(it, fontSize = 11.5.sp, color = Color(0xFFC0392B)) }
     }
 }
 
@@ -527,10 +499,6 @@ private fun LanguagePane(session: Session) {
         }
     }
 }
-
-/** "DICTATION", the kicker iOS heads its group with, as a title. */
-@Composable
-private fun dictationTitle(): String = L("settings.dictation.group").lowercase().replaceFirstChar { it.uppercase() }
 
 /** What the household offers for dictation (`GET /api/dictation`); null until it answered, or when it does not transcribe. */
 @Composable

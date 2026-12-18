@@ -169,6 +169,8 @@ enum class DeviceCodePurpose(val wire: String) {
     @SerialName("last_used_at") val lastUsedAt: String? = null,
     val current: Boolean = false,
     val device: Device? = null,
+    /** A session the app's link opened in a browser; absent from an older server. */
+    val browser: Boolean = false,
 ) {
     @Serializable data class Device(
         val platform: String? = null,
@@ -193,7 +195,7 @@ enum class DeviceCodePurpose(val wire: String) {
     }
 
     /** The SF Symbol name of its glyph, as on iOS. */
-    val icon: String get() = when (family) {
+    val icon: String get() = if (browser) "safari" else when (family) {
         "iPhone", "Android" -> "iphone"
         "iPad" -> "ipad"
         "Mac" -> "laptopcomputer"

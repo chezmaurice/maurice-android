@@ -74,28 +74,20 @@ data class Palette(
 object Palettes {
     private fun c(r: Int, g: Int, b: Int) = Color(r, g, b)
 
-    val light = listOf(
-        Palette("white", "White", false, c(0xff, 0xff, 0xff), c(0xff, 0xff, 0xff), c(0xf6, 0xf6, 0xf4)),
-        Palette("bone", "Bone", false, c(0xfa, 0xfa, 0xf8), c(0xff, 0xff, 0xff), c(0xf0, 0xf0, 0xec)),
-        Palette("ivory", "Ivory", false, c(0xf8, 0xf5, 0xef), c(0xfe, 0xfc, 0xf7), c(0xef, 0xea, 0xe0)),
-        Palette("cream", "Cream", false, c(0xf5, 0xef, 0xe6), c(0xfb, 0xf7, 0xf0), c(0xf0, 0xe9, 0xdc)),
-        Palette("stone", "Stone", false, c(0xef, 0xec, 0xe6), c(0xf8, 0xf6, 0xf1), c(0xe6, 0xe2, 0xd9)),
-        Palette("sage", "Sage", false, c(0xec, 0xef, 0xe7), c(0xf5, 0xf7, 0xf0), c(0xe2, 0xe7, 0xd9)),
-        Palette("mist", "Mist", false, c(0xec, 0xef, 0xf3), c(0xf6, 0xf8, 0xfb), c(0xdd, 0xe3, 0xea)),
-    )
+    // One light palette and one dark one: the member chooses between light, dark and following
+    // the device, nothing finer (iOS `MauriceTheme.light`, `.dark`).
+    val light = Palette("cream", "Cream", false, c(0xf5, 0xef, 0xe6), c(0xfb, 0xf7, 0xf0), c(0xf0, 0xe9, 0xdc))
+    val dark = Palette("studio", "Studio", true, c(0x1f, 0x1c, 0x19), c(0x26, 0x23, 0x20), c(0x18, 0x16, 0x14))
 
-    val dark = listOf(
-        Palette("studio", "Studio", true, c(0x1f, 0x1c, 0x19), c(0x26, 0x23, 0x20), c(0x18, 0x16, 0x14)),
-        Palette("slate", "Slate", true, c(0x17, 0x1a, 0x1d), c(0x1f, 0x23, 0x28), c(0x0f, 0x12, 0x16)),
-        Palette("forest", "Forest", true, c(0x14, 0x18, 0x15), c(0x1c, 0x21, 0x1c), c(0x0e, 0x12, 0x0e)),
-        Palette("plum", "Plum", true, c(0x1c, 0x17, 0x1c), c(0x24, 0x1e, 0x26), c(0x13, 0x0f, 0x18)),
-        Palette("espresso", "Espresso", true, c(0x1a, 0x19, 0x16), c(0x22, 0x20, 0x19), c(0x10, 0x0f, 0x0c)),
-    )
+    /** The dark palettes there used to be: a stored choice of one of them still means dark. Every other former name was a light one. */
+    private val formerDark = setOf("slate", "forest", "plum", "espresso")
 
-    val all = light + dark
+    /** "auto", "cream" or "studio" for any stored value, the palettes that are gone included. */
+    fun normalized(id: String): String =
+        if (id == "auto" || id == light.id || id == dark.id) id else if (id in formerDark) dark.id else light.id
 
-    /** Cream is the fallback, as on iOS. */
-    fun named(id: String): MauriceTheme = (all.firstOrNull { it.id == id } ?: light[3]).resolve()
+    /** The theme a stored name stands for; anything that is not dark is light. */
+    fun named(id: String): MauriceTheme = (if (normalized(id) == dark.id) dark else light).resolve()
 }
 
 val LocalMauriceTheme = staticCompositionLocalOf { Palettes.named("cream") }

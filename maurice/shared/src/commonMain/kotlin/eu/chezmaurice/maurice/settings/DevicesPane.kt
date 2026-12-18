@@ -98,7 +98,7 @@ internal fun DevicesPane(session: Session) {
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(s.family ?: L("mydevices.unknown"), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = theme.ink)
+                            Text(s.family ?: L(if (s.browser) "mydevices.browser" else "mydevices.unknown"), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = theme.ink)
                             if (s.current) Text(
                                 L("mydevices.this"), fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = legible(accent, theme.isDark),
                                 modifier = Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.14f)).padding(horizontal = 6.dp, vertical = 2.dp),
