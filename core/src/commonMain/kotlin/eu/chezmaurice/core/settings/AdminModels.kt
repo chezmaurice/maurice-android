@@ -67,4 +67,26 @@ class AdminModelsApi(private val api: ApiClient) {
         api.send(HttpMethod.Patch, "/api/admin/settings", buildJsonObject { put("default_model", modelId) })
         return load()
     }
+
+    /** The household's provider, when it has a host to ask for another; a server from before the route throws. */
+    suspend fun provider(): AdminProvider = api.get("/api/admin/provider")
+
+    /**
+     * Ask the host for another provider. The keys are the host's, so the
+     * household asks and the host does it within a minute or so: [provider]
+     * is read until `pending` is gone. 429: too many changes today; 503: the
+     * provider is not available.
+     */
+    suspend fun setProvider(id: String): AdminProvider =
+        api.decode(api.send(HttpMethod.Post, "/api/admin/provider", buildJsonObject { put("provider", id) }))
 }
+
+/** GET /api/admin/provider: the company whose AI answers the household, and those it may move to. */
+@kotlinx.serialization.Serializable
+data class AdminProvider(
+    val current: String? = null,
+    /** The one the host is moving the household to. */
+    val pending: String? = null,
+    @kotlinx.serialization.SerialName("can_change") val canChange: Boolean = false,
+    val providers: List<String> = emptyList(),
+)

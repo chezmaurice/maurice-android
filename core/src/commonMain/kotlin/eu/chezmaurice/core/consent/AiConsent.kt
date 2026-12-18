@@ -21,6 +21,8 @@ data class AiProvider(
     /** ISO region code of where it processes. */
     val region: String? = null,
     val city: String? = null,
+    /** What it receives ("models", "dictation", "notes_search"…), from a server that says it; null from an older one. */
+    val uses: List<String>? = null,
 )
 
 @Serializable
@@ -140,6 +142,7 @@ class AiConsentStore(private val api: ApiClient) {
         fun knownProvider(id: String): AiProvider = when (id) {
             "scaleway" -> AiProvider(id, "Scaleway Generative APIs", "FR", "Paris")
             "mistral" -> AiProvider(id, "Mistral AI", "FR", "Paris")
+            "lyceum" -> AiProvider(id, "Lyceum Technology", "EU")
             "anthropic" -> AiProvider(id, "Anthropic", "US")
             "openai" -> AiProvider(id, "OpenAI", "US")
             "gemini" -> AiProvider(id, "Google Gemini", "US")

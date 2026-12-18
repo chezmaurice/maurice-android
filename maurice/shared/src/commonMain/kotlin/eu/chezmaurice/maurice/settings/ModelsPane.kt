@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.sp
 import eu.chezmaurice.core.session.Session
 import eu.chezmaurice.core.settings.AdminModels
 import eu.chezmaurice.core.settings.AdminModelsApi
+import eu.chezmaurice.core.settings.AdminProvider
+import eu.chezmaurice.maurice.domains.ProviderSquare
+import kotlinx.coroutines.delay
 import eu.chezmaurice.maurice.chat.legible
 import eu.chezmaurice.maurice.domains.LocalAccent
 import eu.chezmaurice.maurice.domains.LocalDomains
@@ -86,6 +89,20 @@ internal fun ModelsPane(session: Session) {
         try { data = api.load(); failed = false }
         catch (e: CancellationException) { throw e }
         catch (_: Throwable) { failed = true }
+    }
+
+    // The household's provider, when it has a host to ask for another. A server that does not know
+    // the route yet shows no group. Read on its own: the group does not wait for the models.
+    var provider by remember { mutableStateOf<AdminProvider?>(null) }
+    LaunchedEffect(Unit) {
+        try { provider = api.provider() } catch (e: CancellationException) { throw e } catch (_: Throwable) {}
+    }
+    provider?.takeIf { it.canChange }?.let { first ->
+        ProviderGroup(api, first, accent) {
+            // The models changed with the provider: the pane reads them again, and so does the member's own list.
+            try { data = api.load(); failed = false } catch (e: CancellationException) { throw e } catch (_: Throwable) { failed = true }
+            domains?.refreshModels()
+        }
     }
 
     val models = data
@@ -206,6 +223,87 @@ private fun ForWhom(m: AdminModels.Row, members: List<AdminModels.Member>, enabl
     }
 }
 
+/**
+ * Settings → Models, first group, on a hosted household only: the company
+ * whose AI answers this household, and those it may move to (`ProviderGroup`).
+ * The keys are the host's, so the household asks and the host does it within
+ * a minute or so; the provider is read until it is done. They are listed as
+ * the server gives them and nothing is said for or against any of them.
+ */
 @Composable
-private fun ProviderSquare(provider: String) =
-    Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(ProviderStyle.fill(provider)))
+private fun ProviderGroup(api: AdminModelsApi, first: AdminProvider, accent: androidx.compose.ui.graphics.Color, changed: suspend () -> Unit) {
+    val theme = LocalMauriceTheme.current
+    val strings = eu.chezmaurice.ui.LocalStrings.current
+    val scope = rememberCoroutineScope()
+    var data by remember { mutableStateOf(first) }
+    var asking by remember { mutableStateOf<String?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+
+    // Read the provider every two seconds until the host is done, then say whether the household moved.
+    // A change that was under way when the pane opened is followed too.
+    val wanted = data.pending
+    LaunchedEffect(wanted) {
+        if (wanted == null) return@LaunchedEffect
+        while (data.pending != null) {
+            delay(2_000)
+            try { data = api.provider() } catch (e: CancellationException) { throw e } catch (_: Throwable) {}
+        }
+        if (data.current == wanted) changed() else problem = strings("models.provider.error")
+    }
+
+    SetGroup(L("models.provider.kicker")) {
+        SetCard {
+            for ((index, id) in data.providers.withIndex()) {
+                if (index > 0) SetDivider()
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable(enabled = data.pending == null) { if (id != data.current) { problem = null; asking = id } }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ProviderSquare(id)
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(ProviderStyle.plainName(id), fontSize = 13.5.sp, color = theme.ink)
+                        Text(L("signup.provider.$id"), fontSize = 11.5.sp, color = theme.inkMute)
+                    }
+                    if (data.pending == id) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = theme.inkMute)
+                    else if (data.current == id) Icon(Icons.Default.Check, null, tint = accent, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        val said = problem
+        when {
+            data.pending != null -> SetCaption(L("models.provider.pending"))
+            said != null -> Text(said, fontSize = 13.sp, color = androidx.compose.ui.graphics.Color(0xFFC0392B))
+            else -> SetCaption(L("models.provider.caption"))
+        }
+    }
+
+    asking?.let { id ->
+        val name = ProviderStyle.plainName(id)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { asking = null },
+            containerColor = theme.surface,
+            title = { Text(L("models.provider.switch_title", name), color = theme.ink) },
+            text = { Text(L("models.provider.switch_message", name), color = theme.inkSoft) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    asking = null
+                    scope.launch {
+                        try {
+                            data = api.setProvider(id)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: eu.chezmaurice.core.net.ApiError) {
+                            problem = strings(when (e.status) { 429 -> "models.provider.too_many"; 503 -> "models.provider.unavailable"; else -> "models.provider.error" })
+                        } catch (_: Throwable) {
+                            problem = strings("models.provider.error")
+                        }
+                    }
+                }) { Text(L("models.provider.switch_confirm", name), color = accent) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = null }) { Text(L("common.cancel"), color = theme.ink) } },
+        )
+    }
+}

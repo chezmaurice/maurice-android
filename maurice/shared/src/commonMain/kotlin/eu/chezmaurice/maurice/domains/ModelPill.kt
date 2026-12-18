@@ -49,6 +49,7 @@ object ProviderStyle {
         "mistral" -> Brush.linearGradient(listOf(Color(0xFFFCC73C), Color(0xFFFC6817)))
         "zai" -> solid(0xFF2D2D2D)
         "scaleway" -> solid(0xFF4F0599)
+        "lyceum" -> solid(0xFF00021A) // the mark's own night blue
         "gemini", "google" -> Brush.linearGradient(listOf(Color(0xFF4D83EF), Color(0xFFCD6983)))
         "ollama" -> solid(0xFF00FF00)
         else -> solid(0xFF6B6460)
@@ -62,6 +63,14 @@ object ProviderStyle {
         else -> p.uppercase()
     }
 
+    /** A provider's name as a person writes it: the sign-up form, Settings → Models. */
+    fun plainName(p: String): String = when (p) {
+        "lyceum" -> "Lyceum"
+        "mistral" -> "Mistral"
+        "scaleway" -> "Scaleway"
+        else -> p.replaceFirstChar { it.uppercase() }
+    }
+
     private fun solid(argb: Long) = Brush.linearGradient(listOf(Color(argb), Color(argb)))
 }
 
@@ -70,6 +79,11 @@ object ProviderStyle {
  * keeps the choice per member, a domain on itself; it applies to this turn
  * and the next (`modelPill`).
  */
+/** A provider's mark in its square (`ProviderBadge`). */
+@Composable
+fun ProviderSquare(provider: String, size: androidx.compose.ui.unit.Dp = 26.dp) =
+    Box(Modifier.size(size).clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.27f)).background(ProviderStyle.fill(provider)))
+
 @Composable
 fun ModelPill(mauriceId: String?, enabled: Boolean) {
     val store = LocalDomains.current ?: return
