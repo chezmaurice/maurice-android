@@ -201,6 +201,11 @@ fun ShareHost(nav: Navigator, session: Session) {
                 }
             }
         }
+        // Whose Carnet this goes to, on a device several share (the share sheet on iOS names them too).
+        val to = session.state.collectAsState().value.let { state ->
+            listOfNotNull(state.activeMember?.displayName, state.current?.name).filter { it.isNotEmpty() }.joinToString(" · ")
+        }
+        if (to.isNotEmpty()) Text(to, fontSize = 12.sp, color = theme.inkMute, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
     // An EPUB or a PDF: to the household's library, waiting on its answer.
     // Kept in the member's book outbox until the library took it; a refusal

@@ -6,20 +6,23 @@ over here. `scripts/ios-delta.sh` lists what has landed on iOS since.
 
 | iOS app | repo | ported up to |
 |---|---|---|
-| Maurice | `maurice-ios` | `453b8aa` |
-| Carnet | `maurice-ios` (`Carnet/`) | `3a9af63` |
+| Maurice | `maurice-ios` | `7437668` |
+| Carnet | `maurice-ios` (`Carnet/`) | `bd0d29b` |
 
 Since 7 December 2026 Carnet is a section of the Maurice app on iOS (`4f288bf`: its code copied
 from the Carnet repository at `d377c07` into `maurice-ios/Carnet`, built as CarnetKit), and here
 too: its pointer is a `maurice-ios` commit, `scripts/ios-delta.sh` lists what touches `Carnet/`,
 `scripts/sync-strings.sh` and the parity suite read its words and its sources there.
 
-**Carried over out of order:** `991ed0f` (security, 3 December) and the merge itself —
-`4f288bf`, `e60b887`, `eb88108`, `3a9af63` (8 December), see *Ported in December 2026*.
-Maurice's pointer stops before `73f6409`: two commits before the merge are not ported yet.
+On 18 December 2026 every commit after `453b8aa` was gone through against the code here, and what
+had been left behind carried over (see *Ported in December 2026*).
 
-**Waiting:** `73f6409` (Maurice: the *Open this page* button under a reply, for an address
-Maurice may not open) and `3ebfc14` (dictation: the wait for text after a stop is bounded); and,
+**Waiting:** `1723bc1` and `a6864e7` (dictation: live transcription by the household, and the way
+of dictating chosen at the first tap on the microphone — Android has no on-device recogniser, so
+of iOS's three ways two remain; not decided); `cb584c7` (text follows the member's text size:
+on the branch `text-size`, not merged yet). `3ebfc14` (the wait for text after a stop is bounded)
+needs nothing here: `DictationApi.transcribe` already gives up after a time in proportion to the
+clip. And,
 from the Carnet repository before it was copied, `a687f2e` (the list read again on return and on
 a share; the whole app in the member's language) and `9ca5475` (the people a member kept are
 entries of the list). The parity goldens were regenerated on `3a9af63` and Android passes them:
@@ -104,6 +107,11 @@ here on purpose, or because the platform does.
 
 | iOS commit | what |
 |---|---|
+| `5587b07`, `7359e56` (Maurice, 9 Dec 2026) | The household's AI provider. The sign-up form lists Lyceum, Mistral and Scaleway alphabetically, checks none and requires one (`provider` in the tower's form). Settings → Models gains an *AI provider* group for the admin of a hosted household (`GET`/`POST /api/admin/provider`, read on its own, followed every two seconds while `pending`; 429 and 503 say so in their own words). The consent screen shows each provider's mark and what it receives (`uses`). Lyceum joins the provider marks. Here the marks are the palette's coloured squares, not the logos iOS draws. |
+| `5cf7ef6` (Maurice, 8 Dec 2026) | The sign-up's polling secret is kept with the session's secrets (`SignupPoll`, `putSecret`); one an earlier version left in the preferences moves there on the first read. |
+| `73f6409` (Maurice, 2 Dec 2026) | The server's `page_offer` card under a reply: the address in full, and *Open this page*, which sends it as the member's own message. |
+| `7437668` (Maurice, 17 Dec 2026) | A household that does not answer while another does (`SessionState.silentHouseholds`, from `refreshHouseholds`, read again when a household is entered) is marked in Settings and in the member picker's menu, and says so in the conversation in place of an error. Not kept between launches; when none answers, none is marked. |
+| `bd0d29b` (Maurice and Carnet, 17 Dec 2026) | The share sheet names the member and the household it saves for. The rest of the iOS commit is its share extension reading the app's session: here the sheet is the app's own screen and already saves as the member shown. |
 | `4f288bf` (Maurice) | Carnet becomes a section of the app. `AppSections`, `SectionPane` and `SectionBar` (`maurice/shared/…/sections`): both sections stay in the composition, the one behind is not drawn, takes no touch and no back gesture; the row of icons under the composer of a conversation not begun and at the foot of Carnet's list. The Carnet module sits above Maurice's here, so the launchers hand it in (`AppSections.carnet = CarnetInMaurice`); it uses the app's own session, with no pairing, sign-in or push registration of its own (iOS keeps a second session over the shared pairings). `carnet://entry/…` from a conversation and `maurice://conversations/…` from an entry are a change of section. Back from Carnet's list leads to the conversations. The desktop app holds the section too (iOS: not the Mac). |
 | `e60b887` (Maurice) | Carnet's list: no big title, the head stays put (what is shown, the book being read with Resume, search), the kinds as a band the width of the composer, the row of sections under it; its dropdown becomes a side menu, with Domains (the app's list, the count of proposals not seen) and, at its foot, the app's Settings. The domains button leaves the list of conversations; a dot on the section's icon says a proposal waits. Push: the app registers with `entries: true`, a tap on an entry's notification opens it in the Carnet section (in its household), and the list reads itself again when one arrives with the app open. The foot of Maurice's list (member's picture, search always in view, round new-conversation button) came with the shell, on 10 December. |
 | `eb88108` (Maurice) | Sharing to the app: a page (an address) or a book (EPUB, PDF) opens Carnet's sheet — kept with a note — with one more line, *Talk it over with Maurice*, which opens a new conversation with the page. Text with no address and photos still go to the composer. Android has no share extension: the activity that receives the share is the app. |
