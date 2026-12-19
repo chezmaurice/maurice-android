@@ -49,6 +49,34 @@ class MauriceApplication : Application() {
         AppSections.carnet = CarnetInMaurice
         // Carnet changed something: taken at once.
         pairings.observe { session.applyShared() }
+        debugTower()?.let { eu.chezmaurice.core.signup.towerBaseUrl = it }
+        // What the tower shows on the page "this device is waiting".
+        val tablet = resources.configuration.smallestScreenWidthDp >= 600
+        eu.chezmaurice.maurice.onboarding.ThisDevice.entry = eu.chezmaurice.core.signup.EntryDevice(if (tablet) "tablet" else "phone", Build.MODEL.orEmpty().ifBlank { "Android" }.take(40))
+        eu.chezmaurice.maurice.onboarding.ThisDevice.browser = ::openInBrowser
+    }
+
+    /**
+     * Debug builds only: a tower on the development Mac, to try the entry by
+     * mail end to end (iOS's `-MauriceTowerURL`). Set with
+     * `adb shell setprop debug.maurice.tower http://10.0.2.2:8790`.
+     */
+    private fun debugTower(): String? {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return null
+        return runCatching {
+            Runtime.getRuntime().exec(arrayOf("getprop", "debug.maurice.tower")).inputStream.bufferedReader().readText().trim().trimEnd('/')
+        }.getOrNull()?.takeIf { it.startsWith("http") }
+    }
+
+    /**
+     * A page for the browser, and not for this app: the links of Maurice's
+     * mails open here, so the page behind one is handed to the browser by name.
+     */
+    private fun openInBrowser(url: String) {
+        val view = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val browser = packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.org/")), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName?.takeIf { it != packageName && it != "android" }
+        runCatching { startActivity(view.setPackage(browser)) }
     }
 
     /** What the household's server is told this app runs on. */
@@ -121,6 +149,8 @@ class MainActivity : ComponentActivity() {
         takeEntryNotification(intent)
         // An invitation: https://<foyer>/join?code=… (App Link) or maurice://join?server=…&code=….
         intent?.data?.let { if (eu.chezmaurice.maurice.onboarding.InvitationLinks.open(it.toString(), eu.chezmaurice.maurice.onboarding.AppBrand.Maurice)) intent.data = null }
+        // The link of one of Maurice's mails: https://account.chezmaurice.eu/e/<token>.
+        intent?.data?.let { if (eu.chezmaurice.maurice.onboarding.MailLinks.open(it.toString())) intent.data = null }
         // An access code, for a Maurice still to be made: maurice://signup?code=… (the tower's "Open" button).
         intent?.data?.let { if (eu.chezmaurice.maurice.onboarding.AccessCodeLinks.open(it.toString())) intent.data = null }
         // maurice://conversations/<id>, from Carnet: in the household on screen.

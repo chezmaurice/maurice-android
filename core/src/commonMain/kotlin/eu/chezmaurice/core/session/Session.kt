@@ -38,6 +38,9 @@ import kotlin.random.Random
 private data class McpToken(val rawToken: String)
 
 @kotlinx.serialization.Serializable
+private data class EntryNonce(val nonce: String)
+
+@kotlinx.serialization.Serializable
 private data class ServerPrefs(
     val palette: String? = null,
     val locale: String? = null,
@@ -417,6 +420,50 @@ class Session(
         withContext(NonCancellable) { closures.flush() }
     }
 
+    // ── Entering by mail (docs/entry-by-mail.md) ───────────
+
+    /** `POST /api/auth/nonce`: what the tower signs for this household, once. */
+    suspend fun entryNonce(serverUrl: String): String =
+        anonymous(serverUrl).post<EntryNonce>("/api/auth/nonce", authenticated = false).nonce
+
+    /**
+     * `POST /api/auth/attested`: the tower's word that an address answered,
+     * presented to the household, which finds its member and decides — a
+     * session, or a refusal by its code (`pin_required`, `pin_to_choose`,
+     * `unknown_member`…). In: the household is this device's, and the member
+     * is signed in on it.
+     */
+    suspend fun enterAttested(
+        serverUrl: String, attestation: String, device: eu.chezmaurice.core.signup.EntryDevice,
+        pin: String? = null, newPin: String? = null,
+    ): Member {
+        val body = buildJsonObject {
+            put("attestation", attestation)
+            put("device", buildJsonObject { put("kind", device.kind); put("label", device.label); put("install_id", installId()) })
+            if (pin != null) put("pin", pin)
+            if (newPin != null) put("new_pin", newPin)
+        }
+        val login: LoginResponse = anonymous(serverUrl).post("/api/auth/attested", body, authenticated = false)
+        return entered(serverUrl, login)
+    }
+
+    /** `POST /api/auth/review`: on the review instance alone, a word stands in for the mail. */
+    suspend fun enterReview(serverUrl: String, email: String, word: String): Member {
+        val body = buildJsonObject { put("email", email); put("word", word) }
+        return entered(serverUrl, anonymous(serverUrl).post("/api/auth/review", body, authenticated = false))
+    }
+
+    private suspend fun entered(serverUrl: String, login: LoginResponse): Member {
+        val me = me(serverUrl, login.token)
+        // Its name, colour and icon; without them it is still entered.
+        val health = try { health(serverUrl) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { null }
+        val household = pair(serverUrl, health)
+        signIn(household.id, me, login.token)
+        withContext(NonCancellable) { closures.flush() }
+        runCatching { refreshMembers() }
+        return me
+    }
+
     /**
      * Tapping a member without a PIN: a local switch when the device holds
      * their token. Without one there is no way in but an invitation code —
@@ -723,7 +770,7 @@ class Session(
      */
     private suspend fun reportDevice(api: ApiClient, memberId: String) {
         val d = device ?: return
-        val installId = store.get("$prefix.installId") ?: newId().lowercase().also { store.put("$prefix.installId", it) }
+        val installId = installId()
         val signature = listOf(d.platform, d.model.orEmpty(), d.osVersion.orEmpty(), d.appVersion.orEmpty(), signInPrint(api.token)).joinToString("|")
         val sigKey = "$prefix.device.$memberId.sent"
         val atKey = "$prefix.device.$memberId.sentAt"
@@ -744,6 +791,9 @@ class Session(
             store.put(atKey, now.toString())
         }
     }
+
+    /** This install, as the household lists it under "My devices". */
+    private fun installId(): String = store.get("$prefix.installId") ?: newId().lowercase().also { store.put("$prefix.installId", it) }
 
     /** Eight hex digits that change with the session token and say nothing of it. */
     internal fun signInPrint(token: String?): String = token.orEmpty().hashCode().toUInt().toString(16).padStart(8, '0')

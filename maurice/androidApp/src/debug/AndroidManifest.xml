@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/network_security_config" />
+    <application android:networkSecurityConfig="@xml/network_security_config">
+        <!-- Debug builds only: the mailed links of a tower on the development Mac, as the
+             emulator reaches it (see MauriceApplication.debugTower). -->
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:host="10.0.2.2" />
+                <data android:host="localhost" />
+                <data android:pathPrefix="/e/" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

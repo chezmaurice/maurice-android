@@ -17,7 +17,14 @@ data class Member(
     val role: Role? = null,
     val username: String? = null,
     @SerialName("is_child") val isChild: Boolean = false,
+    /** The address they enter by (the administrator's list only). */
+    val email: String? = null,
+    /** What became of the invitation mailed to it, until they have come in: sent | undeliverable | opened | expired. */
+    val invitation: String? = null,
 ) {
+    /** Invited by mail and not in yet. */
+    val invitationPending: Boolean get() = invitation != null && invitation != "opened"
+
     val initial: String get() = displayName.trim().take(1).uppercase()
 }
 

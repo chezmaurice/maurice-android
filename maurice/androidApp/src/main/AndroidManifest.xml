@@ -10,6 +10,15 @@
     <!-- Notifications (Android 13+ asks). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The browser a mailed link's page is handed to (MauriceApplication.openInBrowser). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:name=".MauriceApplication"
         android:allowBackup="false"
@@ -51,6 +60,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="maurice" android:host="join" />
+            </intent-filter>
+            <!-- The link of one of Maurice's mails (an entry, a new PIN, a sign-up to confirm,
+                 an invitation): https://account.chezmaurice.eu/e/<token>, verified against that
+                 host's own /.well-known/assetlinks.json. Until it is, the link opens its page in
+                 the browser, where "Let it in" does the same. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="account.chezmaurice.eu" />
+                <data android:pathPrefix="/e/" />
             </intent-filter>
             <!-- maurice://signup?code=…: the "Open in Maurice" button of the hosting
                  service's page for an access code, which makes a Maurice. (Its own

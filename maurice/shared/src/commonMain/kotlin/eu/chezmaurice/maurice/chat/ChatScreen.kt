@@ -447,7 +447,12 @@ private fun ConversationPane(
         // people of a room stays open.
         val aiConsent = LocalAiConsent.current
         val consent = aiConsent?.state?.collectAsState()?.value
-        if (consent?.declined == true) {
+        if (consent?.providerToChoose == true) {
+            eu.chezmaurice.maurice.consent.ProviderToChooseBanner(
+                owner = member.role == eu.chezmaurice.core.model.Role.Admin, onChoose = { aiConsent.postponeProvider(false) },
+                modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp),
+            )
+        } else if (consent?.declined == true) {
             AiDeclinedBanner(onReview = aiConsent::review, modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp))
         }
         // Received read-only from another household: no composer, the band and a way on.

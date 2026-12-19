@@ -1,11 +1,9 @@
 package eu.chezmaurice.core
 
-import eu.chezmaurice.core.session.Invitation
-import eu.chezmaurice.core.signup.SignupEnd
+import eu.chezmaurice.core.signup.EntryDevice
 import eu.chezmaurice.core.signup.SignupPoll
 import eu.chezmaurice.core.signup.SignupRefusal
 import eu.chezmaurice.core.signup.SignupTower
-import eu.chezmaurice.core.signup.followSignup
 import eu.chezmaurice.core.store.MemoryKeyValueStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -55,72 +53,32 @@ class SignupTest {
     }
 
     @Test fun theFormIsSentAndAnswersTheSecret() = runTest {
-        val poll = tower(200 to """{"poll":"p-123"}""").signup("martin", "Martin", "m@example.org", "BETA", "mistral")
-        assertEquals("""POST /api/app/signup fr {"name":"martin","owner_name":"Martin","email":"m@example.org","code":"BETA","terms":"yes","via":"app","provider":"mistral"}""", sent.single())
+        // No access code, no provider: the device is what tells the tower this app enters by mail.
+        val poll = tower(200 to """{"poll":"p-123"}""").signup("Martin", "martin", "m@example.org", "fr", EntryDevice("phone", "Pixel 8"))
+        assertEquals("""POST /api/app/signup fr {"first_name":"Martin","name":"martin","email":"m@example.org","lang":"fr","device":{"kind":"phone","label":"Pixel 8"}}""", sent.single())
         assertEquals("p-123", poll)
     }
 
     @Test fun aRefusalCarriesItsCodeAndSentence() = runTest {
+        val device = EntryDevice("phone", "Pixel 8")
         val e = assertFailsWith<SignupRefusal> {
-            tower(409 to """{"error":"taken","message":"Cette adresse est prise."}""").signup("martin", "Martin", "m@example.org", "", "mistral")
+            tower(409 to """{"error":"taken","message":"Cette adresse est prise."}""").signup("Martin", "martin", "m@example.org", "fr", device)
         }
         assertEquals("taken", e.code); assertEquals("Cette adresse est prise.", e.said)
-        val bare = assertFailsWith<SignupRefusal> { tower(502 to "<html>").signup("x", "X", "x@y", "", "mistral") }
+        val bare = assertFailsWith<SignupRefusal> { tower(502 to "<html>").signup("X", "x", "x@y", "fr", device) }
         assertEquals("http_502", bare.code); assertNull(bare.said)
-    }
-
-    @Test fun theWaitEndsWithTheHouseholdToJoin() = runTest {
-        val states = mutableListOf<String>()
-        val end = followSignup(
-            tower(
-                200 to """{"state":"unverified"}""",
-                null,
-                200 to """{"state":"waiting"}""",
-                200 to """{"state":"live","server":null,"invite_code":"ABCD2345"}""",
-                200 to """{"state":"live","server":"martin.chezmaurice.eu/","invite_code":"ABCD2345"}""",
-            ),
-            "p/1", onState = { states += it }, pause = {},
-        )
-        assertEquals(SignupEnd.Live(Invitation("https://martin.chezmaurice.eu", "ABCD2345")), end)
-        assertEquals(listOf("unverified", "waiting", "live", "live"), states)
-        assertEquals("GET /api/app/signup/p%2F1 fr", sent.first())
-    }
-
-    @Test fun aMauriceConfirmedFromAnotherNetworkIsEnteredByItsMail() = runTest {
-        // Live, and no code for this device three times running: the wait ends instead of asking for ever.
-        val states = mutableListOf<String>()
-        val noCode = 200 to """{"state":"live","server":"martin.chezmaurice.eu","invite_code":null}"""
-        val end = followSignup(
-            tower(200 to """{"state":"provisioning"}""", noCode, noCode, noCode, noCode),
-            "p", onState = { states += it }, pause = {},
-        )
-        assertEquals(SignupEnd.ByMail, end)
-        assertEquals(listOf("provisioning", "live", "live", "live"), states)
-    }
-
-    @Test fun aCodeRefusedOnceThenGivenStillLetsIn() = runTest {
-        // A phone whose public address changed between two questions: no code, then the code.
-        val noCode = 200 to """{"state":"live","server":"martin.chezmaurice.eu","invite_code":null}"""
-        val end = followSignup(
-            tower(noCode, noCode, 200 to """{"state":"live","server":"martin.chezmaurice.eu","invite_code":"ABCD2345"}"""),
-            "p", pause = {},
-        )
-        assertEquals(SignupEnd.Live(Invitation("https://martin.chezmaurice.eu", "ABCD2345")), end)
-    }
-
-    @Test fun anUnknownOrFailedSignupIsLost() = runTest {
-        assertEquals(SignupEnd.Lost, followSignup(tower(503 to "", 404 to """{"error":"not_found"}"""), "p", pause = {}))
-        assertEquals(SignupEnd.Lost, followSignup(tower(200 to """{"state":"failed"}"""), "p", pause = {}))
-        assertEquals(SignupEnd.Lost, followSignup(tower(200 to """{"state":"closed"}"""), "p", pause = {}))
     }
 
     @Test fun theSecretIsKeptAcrossLaunches() {
         val store = MemoryKeyValueStore()
         assertNull(SignupPoll.saved(store))
         SignupPoll.save(store, "p-123")
+        SignupPoll.saveEmail(store, "m@example.org")
         assertEquals("p-123", SignupPoll.saved(store))
+        assertEquals("m@example.org", SignupPoll.email(store))
         SignupPoll.save(store, null)
         assertNull(SignupPoll.saved(store))
+        assertNull(SignupPoll.email(store), "the address goes with the secret")
         // One an earlier version left in the preferences moves to the secrets on the first read.
         store.put("maurice.signup.poll", "p-old")
         assertEquals("p-old", SignupPoll.saved(store))

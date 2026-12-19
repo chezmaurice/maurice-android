@@ -115,10 +115,12 @@ fun MauriceApp(session: Session) {
                             if (code != null) { eu.chezmaurice.maurice.onboarding.AccessCodeLinks.pending.value = null; signupCode = code }
                         }
                     }
-                    signupCode?.let { code ->
-                        eu.chezmaurice.maurice.onboarding.SignupDialog(session, code = code, onJoined = { signupCode = null }, onDismiss = { signupCode = null })
+                    signupCode?.let {
+                        eu.chezmaurice.maurice.onboarding.SignupDialog(session, onJoined = { signupCode = null }, onDismiss = { signupCode = null })
                     }
                 }
+                // The link of one of Maurice's mails, when no wait on screen takes it.
+                eu.chezmaurice.maurice.onboarding.MailLinks.Handle(session)
             }
         } }
     }

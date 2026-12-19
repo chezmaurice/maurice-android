@@ -171,6 +171,13 @@ fun MemberPickerScreen(session: Session, household: Household) {
         PendingInvitation.flow.collect { code -> if (code != null) { PendingInvitation.code = null; fresh(code) } }
     }
 
+    // The household gives a forgotten PIN back by mail (entry by mail).
+    val entersByMail by androidx.compose.runtime.produceState(false, household.serverUrl) {
+        value = try { session.health(household.serverUrl).entersByMail } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { false }
+    }
+    var forgotPin by remember { mutableStateOf(false) }
+    if (forgotPin) MailEntryDialog(session, use = "pin", preferred = household.serverUrl, onEntered = { forgotPin = false }, onDismiss = { forgotPin = false })
+
     var options by remember { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
@@ -296,7 +303,9 @@ fun MemberPickerScreen(session: Session, household: Household) {
                 try { session.setPin(p.pending, pin); panel = null } catch (e: Throwable) { error = strings.describe(e) } finally { busy = false }
             }
         }
-        is Panel.PinEntry -> PinEntryDialog(p.member, household.serverUrl, busy, error, onDismiss = { panel = null }) { pin ->
+        is Panel.PinEntry -> PinEntryDialog(p.member, household.serverUrl, busy, error, onDismiss = { panel = null },
+            // One sheet at a time: this one goes, the mail's comes.
+            onForgot = if (entersByMail) { { panel = null; error = null; forgotPin = true } } else null) { pin ->
             busy = true; error = null
             scope.launch {
                 try { session.loginWithPin(p.member, pin); panel = null }
@@ -487,7 +496,12 @@ private fun PinSetupDialog(busy: Boolean, error: String?, onSubmit: (String) -> 
 }
 
 @Composable
-private fun PinEntryDialog(member: Member, serverUrl: String, busy: Boolean, error: String?, onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
+private fun PinEntryDialog(
+    member: Member, serverUrl: String, busy: Boolean, error: String?, onDismiss: () -> Unit,
+    /** « PIN oublié ? », where the household gives a PIN back by mail. */
+    onForgot: (() -> Unit)? = null,
+    onSubmit: (String) -> Unit,
+) {
     var pin by remember { mutableStateOf("") }
     // A PIN refused is cleared for the next try, as on iOS.
     androidx.compose.runtime.LaunchedEffect(error) { if (error != null) pin = "" }
@@ -495,6 +509,10 @@ private fun PinEntryDialog(member: Member, serverUrl: String, busy: Boolean, err
         // Who is signing in, over the field.
         Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) { Avatar(member.displayName, member.avatarColor, absoluteUrl(serverUrl, member.avatarUrl), size = 64.dp) }
         PinField(pin, L("picker.pin.placeholder")) { pin = it }
+        if (onForgot != null) Text(
+            L("mailentry.pin_forgot"), fontSize = 13.sp, color = LocalMauriceTheme.current.inkSoft,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy, role = androidx.compose.ui.semantics.Role.Button, onClick = onForgot).padding(horizontal = 4.dp, vertical = 6.dp),
+        )
     }
 }
 

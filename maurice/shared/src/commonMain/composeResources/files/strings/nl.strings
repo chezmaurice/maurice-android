@@ -1,6 +1,6 @@
 /* Dutch — generated */
 "app.tagline" = "Een gezellige plek om te kletsen";
-"pairing.instructions" = "Elke Maurice is een plek op zich. Met je uitnodiging kom je binnen.";
+"pairing.instructions" = "Elke Maurice is een plek op zich. Je gaat binnen met een link die je per mail krijgt.";
 "pairing.connect" = "Verbinden";
 "pairing.error.status" = "Server gaf een onverwachte status terug";
 "pairing.error.connect" = "Verbinden mislukt: %@";
@@ -1182,7 +1182,8 @@
 "signup.name.reserved" = "Dat adres is gereserveerd.";
 "signup.name.shape" = "Dat adres kan niet: kleine letters, cijfers en streepjes.";
 "signup.email" = "Je e-mailadres";
-"signup.code" = "Code";
+"signup.code" = "Toegangscode";
+"signup.code_caption" = "Tijdens de bèta heb je een toegangscode nodig om een Maurice te maken.";
 "signup.terms" = "Ik ga akkoord met de [gebruiksvoorwaarden](%1$@) en het [privacybeleid](%2$@).";
 "signup.submit" = "Mijn Maurice maken";
 "signup.error.generic" = "Er ging iets mis. Probeer het opnieuw.";
@@ -1196,8 +1197,6 @@
 "signup.wait.making_detail" = "Dat duurt een paar minuten. Je komt binnen zodra hij klaar is.";
 "signup.wait.address" = "Je Maurice is gemaakt.";
 "signup.wait.address_detail" = "Je netwerk kent het adres nog niet: dat kan een paar minuten duren, en je komt binnen zodra het antwoordt. Overschakelen van wifi naar mobiele data, of omgekeerd, versnelt het vaak.";
-"signup.wait.mail" = "Je Maurice is klaar.";
-"signup.wait.mail_detail" = "Open de link in de mail die je zojuist hebt ontvangen om binnen te komen.";
 "pairing.error.not_yet" = "%@ antwoordt nog niet op dit netwerk. Als deze Maurice net is gemaakt, kan dat een paar minuten duren: de app blijft het zelf proberen. Overschakelen van wifi naar mobiele data, of omgekeerd, helpt vaak.";
 "picker.invite_kept" = "Ga verder met je uitnodiging";
 "picker.invite_waiting" = "Je uitnodiging voor deze Maurice wacht op je.";
@@ -1410,3 +1409,75 @@
 "settings.turncost.caption" = "Voegt onder elk antwoord van Maurice een regeltje toe met de kosten van die beurt en het deel van de vraag dat uit de cache kwam. Lokale modellen zijn gratis; online modellen tonen een bedrag wanneer hun prijs bekend is.";
 "settings.safety.report" = "Een probleem melden";
 "mydevices.browser" = "Browser";
+
+/* Entering by mail */
+"mailentry.title" = "Binnengaan met mijn e-mailadres";
+"mailentry.pin_title" = "Pincode vergeten";
+"mailentry.intro" = "Geef het e-mailadres van je Maurice: we sturen je een link om binnen te gaan.";
+"mailentry.pin_intro" = "Geef je e-mailadres: we sturen je een link om een nieuwe pincode te kiezen.";
+"mailentry.send" = "Link ontvangen";
+"mailentry.error.limited" = "Te veel aanvragen op dit moment. Probeer het straks opnieuw.";
+"mailentry.look" = "Kijk in je mail op %@.";
+"mailentry.look_detail" = "Tik op de link in de mail, op dit apparaat of een ander: de rest gebeurt hier vanzelf.";
+"mailentry.look_detail_signup" = "Tik op de link in de mail om je adres te bevestigen, op dit apparaat of een ander: de rest gebeurt hier vanzelf.";
+"mailentry.resend" = "Mail opnieuw sturen";
+"mailentry.sent_again" = "Mail opnieuw gestuurd";
+"mailentry.change_address" = "Ander adres";
+"mailentry.undeliverable" = "De mail kon niet worden bezorgd op %@.";
+"mailentry.undeliverable_detail" = "Dit adres lijkt niet te bestaan. Controleer het en begin opnieuw.";
+"mailentry.refused" = "De toegang is geweigerd.";
+"mailentry.refused_detail" = "Iemand antwoordde ‘Dit ben ik niet’ op de mail. Was dat een vergissing, begin dan opnieuw.";
+"mailentry.expired" = "Deze link is verlopen.";
+"mailentry.expired_detail" = "Hij werkt maar een paar minuten, voor de veiligheid. Begin opnieuw: het is zo gebeurd.";
+"mailentry.entering" = "Je gaat binnen…";
+"mailentry.which" = "In welke Maurice?";
+"mailentry.pin_ask" = "Je pincode in deze Maurice.";
+"mailentry.pin_choose" = "Jullie zijn met meerderen in deze Maurice: kies een pincode van 4 tot 6 cijfers. Die houdt jouw gesprekken gescheiden van die van de anderen op een gedeeld apparaat.";
+"mailentry.pin_new" = "Kies een nieuwe pincode van 4 tot 6 cijfers. Je andere apparaten worden afgemeld.";
+"mailentry.pin_wrong" = "Dat is niet de juiste pincode.";
+"mailentry.enter" = "Binnengaan";
+"mailentry.error.unknown_member" = "Deze Maurice kent dit adres niet.";
+"mailentry.error.refused" = "Deze Maurice heeft de toegang niet aanvaard. Begin opnieuw.";
+"signup.email_caption" = "Hiermee ga je je Maurice binnen: daar komt de link aan.";
+"mailentry.invite_title" = "Je uitnodiging";
+"mailentry.link_over" = "Deze link is al gebruikt of verlopen. Vraag in de app een nieuwe aan.";
+
+/* Members invited by mail */
+"invitemail.email" = "Diens e-mailadres";
+"invitemail.intro" = "Die persoon krijgt een mail met een link om deze Maurice binnen te gaan. De link is 24 uur geldig.";
+"invitemail.send" = "Uitnodiging sturen";
+"invitemail.hint" = "Een voornaam en een e-mailadres: de persoon krijgt een link om binnen te gaan, 24 uur geldig.";
+"invitemail.by_code" = "Uitnodigen met een code";
+"invitemail.pin_title" = "Eerst je pincode";
+"invitemail.pin_why" = "Zodra jullie met meerderen zijn, houdt een pincode jouw gesprekken gescheiden van die van de anderen op een gedeeld apparaat. Kies de jouwe, 4 tot 6 cijfers, en de uitnodiging voor %@ vertrekt.";
+"invitemail.pin_then_send" = "Deze pincode kiezen en uitnodigen";
+"invitemail.sent" = "De uitnodiging voor %@ is onderweg.";
+"invitemail.sent_detail" = "Gestuurd naar %@. De link is 24 uur geldig: laat het even weten, en klaar.";
+"invitemail.resend" = "Uitnodiging opnieuw sturen";
+"invitemail.resent" = "Uitnodiging opnieuw gestuurd.";
+"invitemail.state.sent" = "Uitnodiging gestuurd";
+"invitemail.state.undeliverable" = "Adres niet gevonden";
+"invitemail.state.expired" = "Uitnodiging verlopen";
+"invitemail.error.invalid" = "Dit lijkt geen e-mailadres.";
+"invitemail.error.taken" = "Dit adres is al van een lid.";
+"invitemail.error.theirs" = "Deze persoon is al binnen: het adres wijzigt die zelf.";
+"invitemail.error.limited" = "Te veel uitnodigingen voor vandaag. Probeer het morgen opnieuw.";
+"invitemail.error.unreachable" = "De uitnodiging kon niet worden gestuurd. Een Maurice bij jou thuis nodigt nog niet per mail uit: gebruik een code.";
+"mailentry.pin_forgot" = "Pincode vergeten?";
+"mailentry.review_word" = "Wachtwoord";
+"mailentry.review_intro" = "Dit adres hoort bij de demo-omgeving: geef het woord dat je hebt gekregen.";
+"mailentry.review_wrong" = "Dat is niet het juiste woord.";
+
+/* The provider, chosen before the first conversation */
+"providerchoice.title" = "Waar Maurice nadenkt";
+"providerchoice.intro" = "Maurice is een AI: om je te antwoorden stuurt hij wat je hem toevertrouwt naar een bedrijf waarvan de AI voor hem werkt. Er wordt niets voor je gekozen: kies het vóór je eerste gesprek. Alle drie zijn Europees, en je kunt later wisselen in Instellingen → Modellen.";
+"providerchoice.member" = "Wie deze Maurice heeft gemaakt, heeft nog niet gekozen welk bedrijf met zijn AI antwoordt. Zodra dat gebeurd is kun je met Maurice praten; intussen zijn je notities en je schrift van jou.";
+"providerchoice.note" = "Wat je ook kiest, dicteren en zoeken in je notities lopen via Scaleway (Parijs). Elk lid geeft daarna akkoord voor de gekozen aanbieder.";
+"providerchoice.choose" = "%@ kiezen";
+"providerchoice.choose_none" = "Kies een aanbieder";
+"providerchoice.pending" = "Wordt ingesteld: ongeveer een minuut…";
+"providerchoice.again" = "Opnieuw kijken";
+"providerchoice.later" = "Later";
+"providerchoice.banner" = "Kies waar Maurice nadenkt voordat je met hem praat.";
+"providerchoice.banner_member" = "De eigenaar van deze Maurice heeft nog niet gekozen waar hij nadenkt.";
+"providerchoice.banner_open" = "Bekijken";

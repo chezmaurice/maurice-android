@@ -18,7 +18,14 @@ data class Health(
     val proof: String? = null,
     /** The address that signature is for: the household's own, `https://host[:port]`. */
     @SerialName("proof_origin") val proofOrigin: String? = null,
-)
+    /** Present when the household lets its members in by a mailed link (docs/entry-by-mail.md). */
+    val entry: Entry? = null,
+) {
+    @Serializable
+    data class Entry(val mail: Boolean = false, val provider: String? = null, val members: Int? = null)
+
+    val entersByMail: Boolean get() = entry?.mail == true
+}
 
 /** `POST /api/auth/login` and the token half of the other sign-ins. */
 @Serializable

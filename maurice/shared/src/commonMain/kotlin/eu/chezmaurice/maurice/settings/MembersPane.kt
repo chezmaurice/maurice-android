@@ -111,7 +111,13 @@ fun MembersPane(session: Session, household: Household, me: Member) {
     suspend fun attempt(block: suspend () -> Unit) {
         try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { error = e.shownMessage() }
     }
-    LaunchedEffect(Unit) { attempt { members = api.members(); invites = api.invites() } }
+    // The household lets its members in by a mailed link: invite by address.
+    var byMail by remember { mutableStateOf(false) }
+    var invitingByMail by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        attempt { members = api.members(); invites = api.invites() }
+        byMail = try { session.health(household.serverUrl).entersByMail } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { false }
+    }
 
     // "Why this code?": asked before a fresh code for someone else's account,
     // then the reason when the admin goes in themselves.
@@ -180,24 +186,32 @@ fun MembersPane(session: Session, household: Household, me: Member) {
         SetCaption(L("members.household_name.hint"))
     }
 
+    /** An open invitation, by its code: the way from before the entry by mail, and a household at home's still. */
+    fun inviteByCode() {
+        busy = true
+        scope.launch {
+            attempt {
+                val invite = api.invite()
+                invites = listOf(invite) + invites
+                shown = Shown(invite.code, strings("members.invite_someone"), invite.expiresAt, null)
+            }
+            busy = false
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Button(
-            onClick = {
-                busy = true
-                scope.launch {
-                    attempt {
-                        val invite = api.invite()
-                        invites = listOf(invite) + invites
-                        shown = Shown(invite.code, strings("members.invite_someone"), invite.expiresAt, null)
-                    }
-                    busy = false
-                }
-            },
+            onClick = { if (byMail) invitingByMail = true else inviteByCode() },
             enabled = !busy, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
         ) { Text(L("members.invite_someone"), fontSize = 14.sp, fontWeight = FontWeight.Medium) }
-        SetCaption(L("members.invite_someone.hint"))
+        SetCaption(L(if (byMail) "invitemail.hint" else "members.invite_someone.hint"))
+        // The way from before, until every household mails its invitations (one at home does not yet).
+        if (byMail) Text(
+            L("invitemail.by_code"), fontSize = 12.sp, color = theme.inkMute,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy, role = androidx.compose.ui.semantics.Role.Button, onClick = ::inviteByCode).padding(vertical = 4.dp),
+        )
     }
+    if (invitingByMail) InviteByMailSheet(api, appLanguage(session), onInvited = { members = members + it }, onDismiss = { invitingByMail = false })
     if (invites.isNotEmpty()) SetGroup(L("members.pending")) {
         SetCard {
             invites.forEachIndexed { i, invite ->
@@ -213,7 +227,7 @@ fun MembersPane(session: Session, household: Household, me: Member) {
             members.forEachIndexed { i, m ->
                 if (i > 0) SetDivider()
                 androidx.compose.runtime.CompositionLocalProvider(LocalAccent provides eu.chezmaurice.maurice.chat.memberAccent(m.avatarColor)) {
-                    IndexRow(if (m.role == Role.Admin) "crown" else "person", m.displayName) { editing = m }
+                    IndexRow(if (m.role == Role.Admin) "crown" else "person", m.displayName, value = invitationLabelKey(m.invitation)?.let { L(it) }) { editing = m }
                 }
             }
         }
@@ -224,7 +238,7 @@ fun MembersPane(session: Session, household: Household, me: Member) {
     editing?.let { m ->
         MemberSheet(
             api, m, isSelf = m.id == me.id,
-            onSaved = { updated -> members = members.map { if (it.id == updated.id) updated else it } },
+            onSaved = { updated -> members = members.map { if (it.id == updated.id) updated else it }; if (editing?.id == updated.id) editing = updated },
             // One dialog at a time: this one goes, the code's comes.
             onDeviceCode = { editing = null; showDeviceCode(m) },
             onDeleted = { members = members.filterNot { it.id == m.id }; editing = null },
@@ -317,7 +331,9 @@ private fun MemberSheet(
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Invited by mail and not in yet: the invitation, not a device code.
+        if (member.invitationPending) MemberInvitationBlock(api, member, onChanged = onSaved)
+        else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SetButton(L("members.new_device"), symbol = "qrcode", onClick = onDeviceCode)
             Text(L("member.new_device.hint"), fontSize = 12.sp, color = theme.inkMute, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }

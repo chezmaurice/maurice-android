@@ -37,6 +37,11 @@ fun main() {
     val store = FileKeyValueStore("Maurice")
     eu.chezmaurice.maurice.chat.FreshInstallDefaults.applyOnce(store)
     val session = Session(store, prefix = "maurice", device = desktopDevice(), shared = FilePairings())
+    // A tower on the developer's machine, to try the entry by mail end to end: -Dmaurice.tower=http://localhost:8790.
+    System.getProperty("maurice.tower")?.trim()?.trimEnd('/')?.takeIf { it.startsWith("http") }?.let { eu.chezmaurice.core.signup.towerBaseUrl = it }
+    // What the tower shows on the page "this device is waiting". No link opens this app: the
+    // page behind the mailed link, opened in a browser on any device, lets it in.
+    eu.chezmaurice.maurice.onboarding.ThisDevice.entry = eu.chezmaurice.core.signup.EntryDevice("desktop", desktopDevice()?.platform ?: "Desktop")
     // Carnet, a section of the app since 7 December 2026.
     eu.chezmaurice.maurice.sections.AppSections.carnet = eu.chezmaurice.carnet.CarnetInMaurice
     // Whoever leaves the device takes what Carnet kept for them, the section opened or not.

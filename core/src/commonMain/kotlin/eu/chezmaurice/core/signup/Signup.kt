@@ -1,8 +1,6 @@
 package eu.chezmaurice.core.signup
 
 import eu.chezmaurice.core.net.MauriceJson
-import eu.chezmaurice.core.session.Invitation
-import eu.chezmaurice.core.session.MauriceInvitation
 import eu.chezmaurice.core.store.KeyValueStore
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -16,10 +14,7 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -30,16 +25,22 @@ import kotlinx.serialization.json.put
  * « Créer mon Maurice » (`SignupViews.swift`, cc5b99d): a hosted Maurice made
  * from the app, by the hosting service's tower — no store involved, so the
  * same on `main` and `foss`. The form (first name, an address checked as it
- * is typed, suggestions, e-mail, access code, terms), then the wait while the
- * tower makes it, then the household joined as a scanned invitation is: its
- * first member, its admin.
+ * is typed, suggestions, e-mail, terms), then the wait every entry by mail
+ * shares (MailEntry.kt): the click on the mailed link is enough.
  */
 
 /** The tower iOS builds in (`Tower.baseURL`): where hosted Maurices are made. */
 const val SIGNUP_TOWER_URL = "https://account.chezmaurice.eu"
 
+/**
+ * The tower this run talks to: [SIGNUP_TOWER_URL], unless a debug build was
+ * pointed at one on the developer's machine to try the entry by mail end to
+ * end (iOS's `-MauriceTowerURL` launch argument). Set once, at launch.
+ */
+var towerBaseUrl: String = SIGNUP_TOWER_URL
+
 /** The zone hosted households live under: account.chezmaurice.eu → chezmaurice.eu (`Tower.zone`). */
-fun towerZone(towerUrl: String = SIGNUP_TOWER_URL): String {
+fun towerZone(towerUrl: String = towerBaseUrl): String {
     val host = runCatching { Url(towerUrl.trimEnd('/')).host }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return "chezmaurice.eu"
     val labels = host.split('.')
     return if (labels.size > 2) labels.drop(1).joinToString(".") else host
@@ -52,7 +53,7 @@ fun towerZone(towerUrl: String = SIGNUP_TOWER_URL): String {
  * `maurice://signup?code=…` (the "Open" button of the tower's page).
  * Null for anything else.
  */
-fun accessCode(text: String, towerUrl: String = SIGNUP_TOWER_URL): String? {
+fun accessCode(text: String, towerUrl: String = towerBaseUrl): String? {
     val raw = text.trim()
     val url = runCatching { Url(raw) }.getOrNull() ?: return null
     val code = url.parameters["code"]?.takeIf { it.isNotEmpty() } ?: return null
@@ -99,17 +100,11 @@ fun isNoHost(e: Throwable): Boolean {
 /** `GET /api/names/<name>`: whether the address is free; `reason` taken | reserved | shape. */
 @Serializable data class NameCheck(val ok: Boolean, val name: String? = null, val reason: String? = null)
 
-/** `GET /api/app/signup/<poll>`: unverified | waiting | … | live | failed | closed. */
-@Serializable data class SignupState(
-    val state: String,
-    val server: String? = null,
-    @SerialName("invite_code") val inviteCode: String? = null,
-)
-
 @Serializable private data class Suggestions(val suggestions: List<Suggestion> = emptyList()) {
     @Serializable data class Suggestion(val name: String, val ok: Boolean)
 }
 @Serializable private data class Poll(val poll: String)
+@Serializable private data class Attested(val attestation: String)
 
 /**
  * A refusal from the tower: its code (`error`, else `http_<status>`) and,
@@ -118,8 +113,8 @@ fun isNoHost(e: Throwable): Boolean {
 class SignupRefusal(val status: Int, val code: String, val said: String?) : Exception(said ?: code)
 
 /** JSON to and from the tower: no member token goes there (`TowerClient`). */
-class SignupTower(private val http: HttpClient, baseUrl: String = SIGNUP_TOWER_URL, private val language: String? = null) {
-    private val base = baseUrl.trimEnd('/')
+class SignupTower(private val http: HttpClient, baseUrl: String = towerBaseUrl, private val language: String? = null) {
+    val base = baseUrl.trimEnd('/')
 
     /** The zone hosted households live under: account.chezmaurice.eu → chezmaurice.eu. */
     val zone: String get() = towerZone(base)
@@ -132,16 +127,46 @@ class SignupTower(private val http: HttpClient, baseUrl: String = SIGNUP_TOWER_U
         send(HttpMethod.Get, "/api/suggest?q=" + firstName.encodeURLParameter(), null, Suggestions.serializer())
             .suggestions.filter { it.ok }.map { it.name }.take(4)
 
-    /** Sends the form; answers the secret to ask after it with ([state]). */
-    /** [provider]: the company whose AI answers the household (`lyceum`, `mistral`, `scaleway`), chosen in the form. */
-    suspend fun signup(name: String, ownerName: String, email: String, code: String, provider: String): String =
+    /**
+     * Sends the form; answers the secret to ask after the request with
+     * ([request]). The `device` is what tells the tower this app enters by
+     * mail: no access code, no provider, and the terms shown on the form
+     * taken as accepted.
+     */
+    suspend fun signup(firstName: String, name: String, email: String, lang: String, device: EntryDevice): String =
         send(HttpMethod.Post, "/api/app/signup", buildJsonObject {
-            put("name", name); put("owner_name", ownerName); put("email", email); put("code", code)
-            put("terms", "yes"); put("via", "app"); put("provider", provider)
+            put("first_name", firstName); put("name", name); put("email", email); put("lang", lang); put("device", device.json())
         }.toString(), Poll.serializer()).poll
 
-    suspend fun state(poll: String): SignupState =
-        send(HttpMethod.Get, "/api/app/signup/" + poll.encodeURLPathPart(), null, SignupState.serializer())
+    /** `POST /api/app/enter`: a link to enter ([use] `enter`), or to choose a new PIN (`pin`). */
+    suspend fun enter(email: String, lang: String, device: EntryDevice, use: String): EntryPoll =
+        send(HttpMethod.Post, "/api/app/enter", buildJsonObject {
+            put("email", email); put("lang", lang); put("use", use); put("device", device.json())
+        }.toString(), EntryPoll.serializer())
+
+    /** What became of a sign-up, an entry or a PIN request alike. */
+    suspend fun request(poll: String): EntryRequest =
+        send(HttpMethod.Get, "/api/app/requests/" + poll.encodeURLPathPart(), null, EntryRequest.serializer())
+
+    /** The tower's signature that the address answered, over the [nonce] that household gave. */
+    suspend fun attest(poll: String, server: String, nonce: String): String =
+        send(HttpMethod.Post, "/api/app/requests/${poll.encodeURLPathPart()}/attest", buildJsonObject {
+            put("server", server); put("nonce", nonce)
+        }.toString(), Attested.serializer()).attestation
+
+    /** A mailed link the app was opened with; [poll] proves a request is this app's own. */
+    suspend fun openLink(token: String, poll: String?): LinkOpened =
+        send(HttpMethod.Post, "/api/app/links/open", buildJsonObject {
+            put("token", token); if (poll != null) put("poll", poll)
+        }.toString(), LinkOpened.serializer())
+
+    /** An invitation becomes a request already approved for its one household; this alone consumes it. */
+    suspend fun exchange(token: String, device: EntryDevice): String =
+        send(HttpMethod.Post, "/api/app/invitations/exchange", buildJsonObject {
+            put("token", token); put("device", device.json())
+        }.toString(), Poll.serializer()).poll
+
+    private fun EntryDevice.json() = buildJsonObject { put("kind", kind); put("label", label) }
 
     private suspend fun <T> send(method: HttpMethod, path: String, body: String?, serializer: KSerializer<T>): T {
         val response = http.request("$base$path") {
@@ -177,66 +202,11 @@ object SignupPoll {
         }
         return store.getSecret(KEY)?.takeIf { it.isNotEmpty() }
     }
-    fun save(store: KeyValueStore, poll: String?) { store.put(KEY, null); store.putSecret(KEY, poll) }
-}
-
-/** How a wait ends. */
-sealed interface SignupEnd {
-    /** The Maurice is live: join it with this invitation. */
-    data class Live(val invitation: Invitation) : SignupEnd
-    /** The tower no longer knows the sign-up, or gave up on it. */
-    data object Lost : SignupEnd
-    /**
-     * Made, but the tower keeps the way in for the mail: the address was
-     * confirmed from another network than this device's, so it will not hand
-     * the admin's code here. Nothing more comes from asking.
-     */
-    data object ByMail : SignupEnd
-}
-
-/**
- * Asks the tower every few seconds how the new Maurice is doing — the mail
- * to confirm first, then the queue, then the making — telling [onState]
- * each answer, until it is live (with an address and a code), live with no
- * code for this device (the mail holds the way in) or lost (failed, closed,
- * unknown: 404). Offline for a moment: ask again.
- */
-suspend fun followSignup(
-    tower: SignupTower, poll: String, onState: (String) -> Unit = {},
-    /**
-     * Whether the new household answers from this device. Made, the tower
-     * says; ready once it answers here: a network that asked for its name
-     * before it existed goes on saying "no such site" for a while, and the
-     * next screen would open on that error (20 November 2026).
-     */
-    answers: suspend (server: String) -> Boolean = { true },
-    /** Made, but its address does not answer from here yet. */
-    onUnanswered: () -> Unit = {},
-    pause: suspend () -> Unit = { delay(4_000) },
-): SignupEnd {
-    // Live with no code is believed at the third answer in a row (about twelve seconds): the
-    // tower compares networks at each question, and a phone behind a carrier's NAT can change
-    // public address from one request to the next, so be refused the code, then given it.
-    var withoutCode = 0
-    while (true) {
-        try {
-            val s = tower.state(poll)
-            onState(s.state)
-            if (s.state == "live") {
-                val server = s.server?.let(MauriceInvitation::address)
-                if (server != null && s.inviteCode != null) {
-                    if (answers(server)) return SignupEnd.Live(Invitation(server, s.inviteCode))
-                    onUnanswered()
-                }
-                if (s.inviteCode == null) { if (++withoutCode >= 3) return SignupEnd.ByMail } else withoutCode = 0
-            }
-            if (s.state == "failed" || s.state == "closed") return SignupEnd.Lost
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: SignupRefusal) {
-            if (e.status == 404) return SignupEnd.Lost
-        } catch (_: Throwable) {
-        }
-        pause()
+    fun save(store: KeyValueStore, poll: String?) {
+        store.put(KEY, null); store.putSecret(KEY, poll)
+        if (poll == null) store.put("$KEY.email", null)
     }
+    /** The address the confirmation went to, to name it on the wait. */
+    fun email(store: KeyValueStore): String? = store.get("$KEY.email")
+    fun saveEmail(store: KeyValueStore, email: String?) = store.put("$KEY.email", email)
 }

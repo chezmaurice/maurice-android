@@ -249,6 +249,22 @@ class SettingsApi(private val api: ApiClient) {
         api.decode(api.send(HttpMethod.Patch, "/api/users/$id", buildJsonObject {
             put("display_name", displayName); put("avatar_color", avatarColor)
         }))
+    /**
+     * Invite someone by mail (docs/entry-by-mail.md, "Members"): a first name
+     * and an address, and the household has the tower mail the link, good for
+     * 24 hours. Refused by its code: `owner_pin_first` (the owner chooses their
+     * own PIN before the first invitation), `email_invalid`, `email_taken`,
+     * `invitations_limited`, `tower_unreachable`.
+     */
+    suspend fun inviteByMail(displayName: String, email: String, lang: String): Member =
+        api.post("/api/users", buildJsonObject { put("display_name", displayName); put("email", email); put("lang", lang) })
+    /** The same invitation, mailed again; the former link ends. */
+    suspend fun resendInvitation(memberId: String): Member = api.post("/api/users/$memberId/invitation")
+    /** The address corrected, and the invitation mailed to the right one. */
+    suspend fun correctInvitation(memberId: String, email: String): Member =
+        api.decode(api.send(HttpMethod.Patch, "/api/users/$memberId", buildJsonObject { put("email", email) }))
+    /** The signed-in member's own PIN (`POST /api/auth/set-pin`). */
+    suspend fun setOwnPin(pin: String) { api.send(HttpMethod.Post, "/api/auth/set-pin", buildJsonObject { put("pin", pin) }) }
     /** The member's account and everything that was theirs (`DELETE /api/users/:id`). */
     suspend fun deleteMember(id: String) { api.send(HttpMethod.Delete, "/api/users/$id") }
     /** The name of this Maurice, as everyone's list shows it (`PATCH /api/admin/settings`); answers the name kept. */

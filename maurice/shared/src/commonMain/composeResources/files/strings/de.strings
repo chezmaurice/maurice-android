@@ -1,6 +1,6 @@
 /* German — generated */
 "app.tagline" = "Ein gemütlicher Ort zum Plaudern";
-"pairing.instructions" = "Jeder Maurice ist ein Ort für sich. Deine Einladung bringt dich hinein.";
+"pairing.instructions" = "Jeder Maurice ist ein Ort für sich. Man tritt über einen Link ein, der per Mail kommt.";
 "pairing.connect" = "Verbinden";
 "pairing.error.status" = "Server hat einen unerwarteten Status zurückgegeben";
 "pairing.error.connect" = "Verbindung fehlgeschlagen: %@";
@@ -1181,7 +1181,8 @@
 "signup.name.reserved" = "Diese Adresse ist reserviert.";
 "signup.name.shape" = "Diese Adresse geht nicht: Kleinbuchstaben, Ziffern und Bindestriche.";
 "signup.email" = "Deine E-Mail";
-"signup.code" = "Code";
+"signup.code" = "Zugangscode";
+"signup.code_caption" = "Während der Beta braucht man einen Zugangscode, um einen Maurice zu erstellen.";
 "signup.terms" = "Ich akzeptiere die [Nutzungsbedingungen](%1$@) und die [Datenschutzerklärung](%2$@).";
 "signup.submit" = "Meinen Maurice erstellen";
 "signup.error.generic" = "Etwas hat nicht geklappt. Versuch es noch einmal.";
@@ -1195,8 +1196,6 @@
 "signup.wait.making_detail" = "Das dauert ein paar Minuten. Du kommst rein, sobald er fertig ist.";
 "signup.wait.address" = "Dein Maurice ist fertig.";
 "signup.wait.address_detail" = "Dein Netzwerk kennt seine Adresse noch nicht: Das kann ein paar Minuten dauern, und du kommst rein, sobald sie antwortet. Von WLAN auf mobile Daten zu wechseln, oder umgekehrt, beschleunigt es oft.";
-"signup.wait.mail" = "Dein Maurice ist bereit.";
-"signup.wait.mail_detail" = "Öffne den Link in der E-Mail, die du gerade erhalten hast, um einzutreten.";
 "pairing.error.not_yet" = "%@ antwortet in diesem Netzwerk noch nicht. Wurde dieser Maurice gerade erst erstellt, kann das ein paar Minuten dauern: Die App versucht es von selbst weiter. Von WLAN auf mobile Daten zu wechseln, oder umgekehrt, hilft oft.";
 "picker.invite_kept" = "Einladung fortsetzen";
 "picker.invite_waiting" = "Deine Einladung zu diesem Maurice wartet auf dich.";
@@ -1409,3 +1408,75 @@
 "settings.turncost.caption" = "Fügt unter jeder Antwort von Maurice eine kleine Zeile mit den Kosten dieser Runde und dem aus dem Cache bedienten Anteil der Anfrage hinzu. Lokale Modelle sind kostenlos; Online-Modelle zeigen einen Betrag, wenn ihr Preis bekannt ist.";
 "settings.safety.report" = "Ein Problem melden";
 "mydevices.browser" = "Browser";
+
+/* Entering by mail */
+"mailentry.title" = "Mit meiner E-Mail-Adresse eintreten";
+"mailentry.pin_title" = "PIN vergessen";
+"mailentry.intro" = "Gib die E-Mail-Adresse deines Maurice an: Wir schicken dir einen Link zum Eintreten.";
+"mailentry.pin_intro" = "Gib deine E-Mail-Adresse an: Wir schicken dir einen Link, um eine neue PIN zu wählen.";
+"mailentry.send" = "Link erhalten";
+"mailentry.error.limited" = "Im Moment zu viele Anfragen. Versuch es etwas später noch einmal.";
+"mailentry.look" = "Sieh in deinen Mails an %@ nach.";
+"mailentry.look_detail" = "Tippe auf den Link in der Mail, auf diesem Gerät oder einem anderen: Der Rest geschieht hier von selbst.";
+"mailentry.look_detail_signup" = "Tippe auf den Link in der Mail, um deine Adresse zu bestätigen, auf diesem Gerät oder einem anderen: Der Rest geschieht hier von selbst.";
+"mailentry.resend" = "Mail erneut senden";
+"mailentry.sent_again" = "Mail erneut gesendet";
+"mailentry.change_address" = "Adresse ändern";
+"mailentry.undeliverable" = "Die Mail konnte nicht an %@ zugestellt werden.";
+"mailentry.undeliverable_detail" = "Diese Adresse scheint es nicht zu geben. Prüfe sie und beginne von vorn.";
+"mailentry.refused" = "Der Eintritt wurde abgelehnt.";
+"mailentry.refused_detail" = "Jemand hat auf die Mail mit „Das bin ich nicht“ geantwortet. War das ein Versehen, beginne von vorn.";
+"mailentry.expired" = "Dieser Link ist abgelaufen.";
+"mailentry.expired_detail" = "Er gilt aus Sicherheitsgründen nur ein paar Minuten. Beginne von vorn: Es dauert nur einen Augenblick.";
+"mailentry.entering" = "Du trittst ein…";
+"mailentry.which" = "In welchen Maurice?";
+"mailentry.pin_ask" = "Deine PIN in diesem Maurice.";
+"mailentry.pin_choose" = "Ihr seid mehrere in diesem Maurice: Wähle eine PIN mit 4 bis 6 Ziffern. Sie trennt deine Gespräche von denen der anderen auf einem geteilten Gerät.";
+"mailentry.pin_new" = "Wähle eine neue PIN mit 4 bis 6 Ziffern. Deine anderen Geräte werden abgemeldet.";
+"mailentry.pin_wrong" = "Das ist nicht die richtige PIN.";
+"mailentry.enter" = "Eintreten";
+"mailentry.error.unknown_member" = "Dieser Maurice kennt diese Adresse nicht.";
+"mailentry.error.refused" = "Dieser Maurice hat den Eintritt nicht angenommen. Beginne von vorn.";
+"signup.email_caption" = "Damit trittst du in deinen Maurice ein: Dort kommt der Link an.";
+"mailentry.invite_title" = "Deine Einladung";
+"mailentry.link_over" = "Dieser Link wurde schon benutzt oder ist abgelaufen. Fordere in der App einen neuen an.";
+
+/* Members invited by mail */
+"invitemail.email" = "E-Mail-Adresse der Person";
+"invitemail.intro" = "Sie bekommt eine Mail mit einem Link, um in diesen Maurice einzutreten. Der Link gilt 24 Stunden.";
+"invitemail.send" = "Einladung senden";
+"invitemail.hint" = "Ein Vorname und eine E-Mail-Adresse: Die Person bekommt einen Link zum Eintreten, 24 Stunden gültig.";
+"invitemail.by_code" = "Mit einem Code einladen";
+"invitemail.pin_title" = "Zuerst deine PIN";
+"invitemail.pin_why" = "Sobald ihr mehrere seid, trennt eine PIN deine Gespräche von denen der anderen auf einem geteilten Gerät. Wähle deine, 4 bis 6 Ziffern, dann geht die Einladung für %@ raus.";
+"invitemail.pin_then_send" = "Diese PIN wählen und einladen";
+"invitemail.sent" = "Die Einladung für %@ ist unterwegs.";
+"invitemail.sent_detail" = "Gesendet an %@. Der Link gilt 24 Stunden: ein kurzer Hinweis an die Person, und es ist geschafft.";
+"invitemail.resend" = "Einladung erneut senden";
+"invitemail.resent" = "Einladung erneut gesendet.";
+"invitemail.state.sent" = "Einladung gesendet";
+"invitemail.state.undeliverable" = "Adresse nicht gefunden";
+"invitemail.state.expired" = "Einladung abgelaufen";
+"invitemail.error.invalid" = "Das sieht nicht nach einer E-Mail-Adresse aus.";
+"invitemail.error.taken" = "Diese Adresse gehört schon einem Mitglied.";
+"invitemail.error.theirs" = "Diese Person ist schon eingetreten: Ihre Adresse ändert sie selbst.";
+"invitemail.error.limited" = "Zu viele Einladungen für heute. Versuch es morgen wieder.";
+"invitemail.error.unreachable" = "Die Einladung konnte nicht gesendet werden. Ein Maurice bei dir zu Hause lädt noch nicht per Mail ein: Nimm einen Code.";
+"mailentry.pin_forgot" = "PIN vergessen?";
+"mailentry.review_word" = "Kennwort";
+"mailentry.review_intro" = "Diese Adresse gehört zur Demo-Instanz: Gib das Wort ein, das dir mitgeteilt wurde.";
+"mailentry.review_wrong" = "Das ist nicht das richtige Wort.";
+
+/* The provider, chosen before the first conversation */
+"providerchoice.title" = "Wo Maurice denkt";
+"providerchoice.intro" = "Maurice ist eine KI: Um dir zu antworten, schickt er, was du ihm anvertraust, an ein Unternehmen, dessen KI für ihn arbeitet. Nichts wird für dich gewählt: Wähle es vor deinem ersten Gespräch. Alle drei sind europäisch, und du kannst später unter Einstellungen → Modelle wechseln.";
+"providerchoice.member" = "Wer diesen Maurice angelegt hat, hat noch nicht gewählt, welches Unternehmen mit seiner KI antwortet. Sobald das geschehen ist, kannst du mit Maurice sprechen; bis dahin gehören deine Notizen und dein Notizbuch dir.";
+"providerchoice.note" = "Wie auch immer du wählst: Diktat und die Suche in deinen Notizen laufen über Scaleway (Paris). Jedes Mitglied stimmt danach dem gewählten Anbieter zu.";
+"providerchoice.choose" = "%@ wählen";
+"providerchoice.choose_none" = "Wähle einen Anbieter";
+"providerchoice.pending" = "Wird eingerichtet: etwa eine Minute…";
+"providerchoice.again" = "Noch einmal nachsehen";
+"providerchoice.later" = "Später";
+"providerchoice.banner" = "Bevor du mit Maurice sprichst, wähle, wo er denkt.";
+"providerchoice.banner_member" = "Der Besitzer dieses Maurice hat noch nicht gewählt, wo er denkt.";
+"providerchoice.banner_open" = "Ansehen";

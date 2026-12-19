@@ -133,21 +133,26 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
     val offersSignup = brand == AppBrand.Maurice
     var signingUp by remember { mutableStateOf(false) }
     var signupPending by remember { mutableStateOf(eu.chezmaurice.core.signup.SignupPoll.saved(session.store) != null) }
-    /** What the sign-up opens with: an access code from a link, the address typed as the name wished for. */
-    var signupCode by remember { mutableStateOf("") }
+    /** What the sign-up opens with: the address typed as the name wished for. */
     var signupName by remember { mutableStateOf("") }
-    fun signUp(code: String, name: String = "") {
-        signupCode = code; signupName = name
+    fun signUp(name: String = "") {
+        signupName = name
         entering = false; scanning = false; error = null
         signingUp = true
+    }
+    // « Entrer avec mon adresse mail », or one under way.
+    var mailEntry by remember { mutableStateOf(false) }
+    // Back after leaving to read the mail: straight to the wait.
+    if (offersSignup && onCancel == null) androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (eu.chezmaurice.core.signup.MailEntryPoll.saved(session.store)?.use == "enter") { kotlinx.coroutines.delay(500); mailEntry = true }
     }
     // Back after quitting mid-sign-up: straight to the wait (not when adding another household).
     if (offersSignup && onCancel == null) androidx.compose.runtime.LaunchedEffect(Unit) {
         if (signupPending) { kotlinx.coroutines.delay(500); signingUp = true }
     }
-    // An access code that came by a link (maurice://signup, the tower's QR code): the sign-up, with it filled in.
+    // A sign-up link from before the entry by mail (maurice://signup, the tower's QR code): the sign-up, which asks for no code now.
     if (offersSignup) androidx.compose.runtime.LaunchedEffect(Unit) {
-        AccessCodeLinks.pending.collect { code -> if (code != null) { AccessCodeLinks.pending.value = null; signUp(code) } }
+        AccessCodeLinks.pending.collect { code -> if (code != null) { AccessCodeLinks.pending.value = null; signUp() } }
     }
     val tower = remember { eu.chezmaurice.core.signup.SignupTower(eu.chezmaurice.core.net.ApiClient.defaultHttpClient()) }
 
@@ -198,7 +203,7 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
     /** What was scanned or pasted: a household's invitation, or (Maurice) the tower's access code. */
     fun taken(text: String): Boolean {
         brand.invitation(text)?.let { join(it); return true }
-        if (offersSignup) eu.chezmaurice.core.signup.accessCode(text)?.let { signUp(it); return true }
+        if (offersSignup) eu.chezmaurice.core.signup.accessCode(text)?.let { signUp(); return true }
         return false
     }
 
@@ -224,35 +229,61 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
         Spacer(Modifier.height(32.dp))
 
         val wide = Modifier.fillMaxWidth().height(52.dp)
-        Button(
-            onClick = {
-                error = null
-                if (canScanQr) scanning = true
-                else {
-                    val text = clipboard.getText()?.text.orEmpty()
-                    if (!taken(text)) error = strings("invite.scan.not_invitation")
-                }
-            },
-            enabled = !busy,
-            colors = ButtonDefaults.buttonColors(containerColor = theme.ink, contentColor = theme.bg),
-            modifier = wide,
-        ) {
-            if (busy && !entering) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
-            else Text(L(if (canScanQr) "invite.scan" else "welcome.paste_link"), fontSize = 16.sp)
-        }
-        Spacer(Modifier.height(10.dp))
-        FilledTonalButton(
-            onClick = { error = null; entering = true },
-            enabled = !busy,
-            colors = ButtonDefaults.filledTonalButtonColors(containerColor = theme.surfaceAlt, contentColor = theme.ink),
-            modifier = wide,
-        ) { Text(L("welcome.enter_code"), fontSize = 16.sp) }
-        // No Maurice yet: make one. A sign-up under way is picked up again here, even after quitting the app.
-        if (offersSignup) {
-            Spacer(Modifier.height(4.dp))
-            TextButton(onClick = { error = null; signingUp = true }, enabled = !busy) {
-                Text(L(if (signupPending) "signup.resume" else "signup.open"), fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = theme.ink)
+        /** Scan on a phone with a camera; paste the link on a computer. */
+        fun scanOrPaste() {
+            error = null
+            if (canScanQr) scanning = true
+            else {
+                val text = clipboard.getText()?.text.orEmpty()
+                if (!taken(text)) error = strings("invite.scan.not_invitation")
             }
+        }
+        if (offersSignup) {
+            // The way in: a link received by mail.
+            Button(
+                onClick = { error = null; mailEntry = true },
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = theme.ink, contentColor = theme.bg),
+                modifier = wide,
+            ) {
+                if (busy && !entering) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
+                else Text(L("mailentry.title"), fontSize = 16.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            // No Maurice yet: make one. A sign-up under way is picked up again here, even after quitting the app.
+            FilledTonalButton(
+                onClick = { signUp() },
+                enabled = !busy,
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = theme.surfaceAlt, contentColor = theme.ink),
+                modifier = wide,
+            ) { Text(L(if (signupPending) "signup.resume" else "signup.open"), fontSize = 16.sp) }
+            // The ways in from before, until every household enters by mail: an
+            // invitation scanned or pasted, a code, the address of a household at home.
+            Spacer(Modifier.height(8.dp))
+            val quiet = Modifier.height(36.dp)
+            TextButton(onClick = ::scanOrPaste, enabled = !busy, modifier = quiet) {
+                Text(L(if (canScanQr) "invite.scan" else "welcome.paste_link"), fontSize = 13.sp, color = theme.inkSoft)
+            }
+            TextButton(onClick = { error = null; entering = true }, enabled = !busy, modifier = quiet) {
+                Text(L("welcome.enter_code"), fontSize = 13.sp, color = theme.inkSoft)
+            }
+        } else {
+            Button(
+                onClick = ::scanOrPaste,
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = theme.ink, contentColor = theme.bg),
+                modifier = wide,
+            ) {
+                if (busy && !entering) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
+                else Text(L(if (canScanQr) "invite.scan" else "welcome.paste_link"), fontSize = 16.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            FilledTonalButton(
+                onClick = { error = null; entering = true },
+                enabled = !busy,
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = theme.surfaceAlt, contentColor = theme.ink),
+                modifier = wide,
+            ) { Text(L("welcome.enter_code"), fontSize = 16.sp) }
         }
         error?.let {
             Spacer(Modifier.height(12.dp))
@@ -272,7 +303,7 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
             busy, error,
             // The code is the tower's, for a Maurice still to be made: on to the
             // sign-up with it, and with the address typed as the name wished for.
-            withCode = if (offersSignup) { code, typed -> signUp(code, eu.chezmaurice.core.signup.hostedName(typed, tower.zone).orEmpty()) } else null,
+            withCode = if (offersSignup) { _, typed -> signUp(eu.chezmaurice.core.signup.hostedName(typed, tower.zone).orEmpty()) } else null,
             onEdit = { error = null },
             onDismiss = { if (!busy) entering = false },
         ) { text, address ->
@@ -281,7 +312,7 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
             val access = if (offersSignup) eu.chezmaurice.core.signup.accessCode(text) else null
             when {
                 invitation != null -> { join(invitation); null }
-                access != null -> { signUp(access); null }
+                access != null -> { signUp(); null }
                 // A code says nothing of where it belongs: the address too.
                 code != null && address.isNullOrBlank() -> code
                 code != null -> { join(null, address = address, code = code); null }
@@ -292,8 +323,10 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
 
     if (signingUp) {
         fun closed() { signingUp = false; signupPending = eu.chezmaurice.core.signup.SignupPoll.saved(session.store) != null }
-        SignupDialog(session, code = signupCode, name = signupName, onJoined = { closed(); onPaired() }, onDismiss = ::closed)
+        SignupDialog(session, name = signupName, onJoined = { closed(); onPaired() }, onDismiss = ::closed)
     }
+
+    if (mailEntry) MailEntryDialog(session, onEntered = { mailEntry = false; onPaired() }, onDismiss = { mailEntry = false })
 
     if (scanning) {
         QrScanner(

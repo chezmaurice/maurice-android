@@ -237,7 +237,7 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         eu.chezmaurice.maurice.sections.LocalTipStore provides session.store,
         // The consent question comes with the server's answer, a moment after the home screen.
         eu.chezmaurice.maurice.sections.LocalHomeClear provides
-            ((consentState.loaded || consentState.unsupported) && !consentState.showsQuestion && !showSettings),
+            ((consentState.loaded || consentState.unsupported) && !consentState.showsQuestion && !consentState.showsProviderChoice && !showSettings),
         eu.chezmaurice.maurice.sections.LocalHouseholdSilent provides (household.id in session.state.collectAsState().value.silentHouseholds),
         LocalBudget provides budget,
         LocalStore provides store,
@@ -289,7 +289,13 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
         }
         if (showSettings) SettingsScreen(session, household, member, initialPane = settingsPane) { showSettings = false; settingsPane = null }
         // Before anything is sent to an AI provider: asked of every role, until answered.
-        if (consentState.showsQuestion) {
+        if (consentState.showsProviderChoice) {
+            // A household born without a provider: chosen first.
+            eu.chezmaurice.maurice.consent.ProviderChoiceScreen(
+                consent, remember { session.api()?.let { eu.chezmaurice.core.settings.AdminModelsApi(it) } }, consentState.offered,
+                owner = member.role == eu.chezmaurice.core.model.Role.Admin,
+            )
+        } else if (consentState.showsQuestion) {
             AiConsentScreen(consent, consentState.providers, consentState.newProviders, renewing = consentState.accepted)
         }
     } }

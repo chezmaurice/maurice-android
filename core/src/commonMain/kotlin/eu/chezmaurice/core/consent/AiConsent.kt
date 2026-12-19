@@ -39,6 +39,10 @@ data class AiConsentAnswer(
     val providers: List<AiProvider> = emptyList(),
     @SerialName("needs_answer") val needsAnswer: Boolean = false,
     val uncovered: List<String> = emptyList(),
+    /** A hosted household whose owner has not chosen a provider yet… */
+    @SerialName("provider_to_choose") val providerToChoose: Boolean = false,
+    /** …and those on offer: alphabetical, none ahead. */
+    val offered: List<String> = emptyList(),
 )
 
 data class AiConsentState(
@@ -49,13 +53,19 @@ data class AiConsentState(
     val reviewing: Boolean = false,
     /** The server predates the route (404): it holds no rule and asks nothing. */
     val unsupported: Boolean = false,
+    /** The choice of a provider was put off to look around first; the composer says so. */
+    val providerPostponed: Boolean = false,
 ) {
+    /** No provider is chosen for this household yet: the owner's to choose, before anyone's first conversation. */
+    val providerToChoose: Boolean get() = loaded && answer?.providerToChoose == true
+    val offered: List<String> get() = answer?.offered.orEmpty()
+    val showsProviderChoice: Boolean get() = providerToChoose && !providerPostponed
     val record: AiConsentRecord? get() = answer?.record
     val providers: List<AiProvider> get() = answer?.providers.orEmpty()
     val accepted: Boolean get() = record?.status == "accepted"
     val needsAnswer: Boolean get() = loaded && answer?.needsAnswer == true
     /** Whether the consent screen is up. */
-    val showsQuestion: Boolean get() = needsAnswer || reviewing
+    val showsQuestion: Boolean get() = !providerToChoose && (needsAnswer || reviewing)
     /** Providers that appeared since the member's last yes. */
     val newProviders: List<AiProvider> get() = answer?.let { a -> a.providers.filter { it.id in a.uncovered } }.orEmpty()
 
@@ -68,6 +78,7 @@ data class AiConsentState(
      */
     val mayUseAI: Boolean get() {
         val a = answer ?: return unsupported
+        if (a.providerToChoose) return false
         if (a.providers.isEmpty()) return true
         return accepted && !a.needsAnswer
     }
@@ -102,6 +113,9 @@ class AiConsentStore(private val api: ApiClient) {
         } catch (_: Exception) {
         }
     }
+
+    /** Put the choice of a provider off, or bring its screen back. */
+    fun postponeProvider(postponed: Boolean) { _state.value = _state.value.copy(providerPostponed = postponed) }
 
     fun review() { _state.value = _state.value.copy(reviewing = true) }
 

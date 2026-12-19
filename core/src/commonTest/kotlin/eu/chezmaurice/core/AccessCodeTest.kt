@@ -6,10 +6,8 @@ import eu.chezmaurice.core.session.EnrollOutcome
 import eu.chezmaurice.core.session.Invitation
 import eu.chezmaurice.core.session.Session
 import eu.chezmaurice.core.session.sameCode
-import eu.chezmaurice.core.signup.SignupEnd
 import eu.chezmaurice.core.signup.SignupTower
 import eu.chezmaurice.core.signup.accessCode
-import eu.chezmaurice.core.signup.followSignup
 import eu.chezmaurice.core.signup.hostedName
 import eu.chezmaurice.core.signup.isNoHost
 import eu.chezmaurice.core.signup.towerZone
@@ -78,18 +76,6 @@ class AccessCodeTest {
         assertTrue(sameCode("abcd-2345", "ABCD2345"))
         assertFalse(sameCode("abcd-2345", null))
         assertFalse(sameCode("", ""))
-    }
-
-    /** Made, the tower says; joined only once it answers from here. */
-    @Test fun theWaitEndsWhenTheHouseholdAnswers() = runTest {
-        var asked = 0
-        val tower = SignupTower(HttpClient(MockEngine {
-            respond("""{"state":"live","server":"https://odile.chezmaurice.eu","invite_code":"ABCD2345"}""", HttpStatusCode.OK, json)
-        }))
-        var unanswered = 0
-        val end = followSignup(tower, "p", answers = { asked++; asked >= 3 }, onUnanswered = { unanswered++ }, pause = {})
-        assertEquals(SignupEnd.Live(Invitation("https://odile.chezmaurice.eu", "ABCD2345")), end)
-        assertEquals(2, unanswered)
     }
 
     private fun household(enroll: () -> Pair<HttpStatusCode, String>) = HttpClient(MockEngine { request ->

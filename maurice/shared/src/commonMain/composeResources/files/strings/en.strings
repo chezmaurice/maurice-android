@@ -1,6 +1,6 @@
 /* English — generated */
 "app.tagline" = "A cozy place to chat";
-"pairing.instructions" = "Each Maurice is a place of its own. Your invitation lets you in.";
+"pairing.instructions" = "Each Maurice is a place of its own. You enter it by a link received by mail.";
 "pairing.connect" = "Connect";
 "pairing.error.status" = "Server returned unexpected status";
 "pairing.error.connect" = "Could not connect: %@";
@@ -1181,7 +1181,8 @@
 "signup.name.reserved" = "That address is reserved.";
 "signup.name.shape" = "That address won’t do: lowercase letters, digits and hyphens.";
 "signup.email" = "Your email";
-"signup.code" = "Code";
+"signup.code" = "Access code";
+"signup.code_caption" = "During the beta, creating a Maurice needs an access code.";
 "signup.terms" = "I accept the [terms of use](%1$@) and the [privacy policy](%2$@).";
 "signup.submit" = "Create my Maurice";
 "signup.error.generic" = "Something went wrong. Try again.";
@@ -1195,8 +1196,6 @@
 "signup.wait.making_detail" = "It takes a few minutes. You’ll be let in as soon as it’s ready.";
 "signup.wait.address" = "Your Maurice is made.";
 "signup.wait.address_detail" = "Your network does not know its address yet: this can take a few minutes, and you’ll be let in as soon as it answers. Switching from Wi-Fi to mobile data, or back, often speeds things up.";
-"signup.wait.mail" = "Your Maurice is ready.";
-"signup.wait.mail_detail" = "To come in, open the link in the mail you have just received.";
 "pairing.error.not_yet" = "%@ does not answer on this network yet. If this Maurice has just been made, this can take a few minutes: the app keeps trying. Switching from Wi-Fi to mobile data, or back, often helps.";
 "picker.invite_kept" = "Pick up your invitation";
 "picker.invite_waiting" = "Your invitation to this Maurice is waiting for you.";
@@ -1409,3 +1408,75 @@
 "settings.turncost.caption" = "Adds a small line under each of Maurice's replies with the cost of that turn and how much of the prompt was served from cache. Local models are free; cloud models show a figure when their price is on file.";
 "settings.safety.report" = "Report a concern";
 "mydevices.browser" = "Browser";
+
+/* Entering by mail */
+"mailentry.title" = "Enter with my email address";
+"mailentry.pin_title" = "Forgotten PIN";
+"mailentry.intro" = "Give your Maurice's email address: we send you a link to enter.";
+"mailentry.pin_intro" = "Give your email address: we send you a link to choose a new PIN.";
+"mailentry.send" = "Get the link";
+"mailentry.error.limited" = "Too many requests for now. Try again a little later.";
+"mailentry.look" = "Check your mail at %@.";
+"mailentry.look_detail" = "Tap the link in the mail, on this device or another: the rest happens here by itself.";
+"mailentry.look_detail_signup" = "Tap the link in the mail to confirm your address, on this device or another: the rest happens here by itself.";
+"mailentry.resend" = "Send the mail again";
+"mailentry.sent_again" = "Mail sent again";
+"mailentry.change_address" = "Change address";
+"mailentry.undeliverable" = "The mail could not be delivered to %@.";
+"mailentry.undeliverable_detail" = "This address does not seem to exist. Check it, then start again.";
+"mailentry.refused" = "The entry was refused.";
+"mailentry.refused_detail" = "Someone answered “This is not me” to the mail. If that was a mistake, start again.";
+"mailentry.expired" = "This link has expired.";
+"mailentry.expired_detail" = "It only works for a few minutes, for safety. Start again: it takes a moment.";
+"mailentry.entering" = "Entering…";
+"mailentry.which" = "Which Maurice?";
+"mailentry.pin_ask" = "Your PIN in this Maurice.";
+"mailentry.pin_choose" = "There are several of you in this Maurice: choose a PIN of 4 to 6 digits. It keeps your conversations apart from the others' on a shared device.";
+"mailentry.pin_new" = "Choose a new PIN of 4 to 6 digits. Your other devices will be signed out.";
+"mailentry.pin_wrong" = "That is not the right PIN.";
+"mailentry.enter" = "Enter";
+"mailentry.error.unknown_member" = "This Maurice does not know this address.";
+"mailentry.error.refused" = "This Maurice did not accept the entry. Start again.";
+"signup.email_caption" = "It is how you enter your Maurice: the link arrives there.";
+"mailentry.invite_title" = "Your invitation";
+"mailentry.link_over" = "This link has already been used or has expired. Ask for another one from the app.";
+
+/* Members invited by mail */
+"invitemail.email" = "Their email address";
+"invitemail.intro" = "They will get a mail with a link to enter this Maurice. The link lasts 24 hours.";
+"invitemail.send" = "Send the invitation";
+"invitemail.hint" = "A first name and an email address: the person gets a link to enter, good for 24 hours.";
+"invitemail.by_code" = "Invite with a code";
+"invitemail.pin_title" = "Your PIN first";
+"invitemail.pin_why" = "As soon as there are several of you, a PIN keeps your conversations apart from the others' on a shared device. Choose yours, 4 to 6 digits, and %@'s invitation goes out.";
+"invitemail.pin_then_send" = "Choose this PIN and invite";
+"invitemail.sent" = "%@'s invitation is on its way.";
+"invitemail.sent_detail" = "Sent to %@. The link lasts 24 hours: a quick word to let them know, and that is it.";
+"invitemail.resend" = "Send the invitation again";
+"invitemail.resent" = "Invitation sent again.";
+"invitemail.state.sent" = "Invitation sent";
+"invitemail.state.undeliverable" = "Address not found";
+"invitemail.state.expired" = "Invitation expired";
+"invitemail.error.invalid" = "This does not look like an email address.";
+"invitemail.error.taken" = "This address is already a member's.";
+"invitemail.error.theirs" = "This person has already come in: their address is theirs to change.";
+"invitemail.error.limited" = "Too many invitations for today. Try again tomorrow.";
+"invitemail.error.unreachable" = "The invitation could not be sent. A Maurice installed at home does not invite by mail yet: use a code.";
+"mailentry.pin_forgot" = "Forgotten your PIN?";
+"mailentry.review_word" = "Pass word";
+"mailentry.review_intro" = "This address belongs to the demonstration instance: give the word you were sent.";
+"mailentry.review_wrong" = "That is not the right word.";
+
+/* The provider, chosen before the first conversation */
+"providerchoice.title" = "Where Maurice thinks";
+"providerchoice.intro" = "Maurice is an AI: to answer you, it sends what you give it to a company whose AI works for it. Nothing is chosen for you: choose it before your first conversation. All three are European, and you can change later in Settings → Models.";
+"providerchoice.member" = "The person who made this Maurice has not yet chosen the company whose AI will answer. Once that is done you can talk to Maurice; meanwhile your notes and your notebook are yours.";
+"providerchoice.note" = "Whatever you choose, dictation and the search in your notes go through Scaleway (Paris). Each member will then agree to the provider chosen.";
+"providerchoice.choose" = "Choose %@";
+"providerchoice.choose_none" = "Choose a provider";
+"providerchoice.pending" = "Setting up: a minute or so…";
+"providerchoice.again" = "Look again";
+"providerchoice.later" = "Later";
+"providerchoice.banner" = "Before talking to Maurice, choose where it thinks.";
+"providerchoice.banner_member" = "The owner of this Maurice has not chosen where it thinks yet.";
+"providerchoice.banner_open" = "See";
