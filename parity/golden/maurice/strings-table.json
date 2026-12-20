@@ -967,6 +967,7 @@
       "picker.admin.username" : "Benutzername",
       "picker.disconnect" : "Diesen Maurice vergessen",
       "picker.empty" : "Um diesem Maurice auf diesem Gerät beizutreten, gib den Einladungscode ein, den du bekommen hast.",
+      "picker.empty_mail" : "Um auf diesem Gerät in diesen Maurice zurückzukommen, melde dich mit deiner E-Mail-Adresse an: Dorthin kommt ein Link.",
       "picker.invite_kept" : "Einladung fortsetzen",
       "picker.invite_waiting" : "Deine Einladung zu diesem Maurice wartet auf dich.",
       "picker.needs_invite" : "%@ hat keine PIN: Gib einen Einladungscode ein, um dich auf diesem Gerät anzumelden.",
@@ -2328,6 +2329,7 @@
       "picker.admin.username" : "Username",
       "picker.disconnect" : "Forget this Maurice",
       "picker.empty" : "To join this Maurice on this device, enter the invitation code you were given.",
+      "picker.empty_mail" : "To come back into this Maurice on this device, enter with your email address: a link will be sent to it.",
       "picker.invite_kept" : "Pick up your invitation",
       "picker.invite_waiting" : "Your invitation to this Maurice is waiting for you.",
       "picker.needs_invite" : "%@ has no PIN: enter an invitation code to sign in on this device.",
@@ -3677,6 +3679,7 @@
       "picker.admin.username" : "Usuario",
       "picker.disconnect" : "Olvidar este Maurice",
       "picker.empty" : "Para unirte a este Maurice en este dispositivo, introduce el código de invitación que has recibido.",
+      "picker.empty_mail" : "Para volver a este Maurice en este dispositivo, entra con tu dirección de correo: te llegará un enlace.",
       "picker.invite_kept" : "Retomar tu invitación",
       "picker.invite_waiting" : "Tu invitación a este Maurice te espera.",
       "picker.needs_invite" : "%@ no tiene PIN: introduce un código de invitación para entrar en este dispositivo.",
@@ -5039,6 +5042,7 @@
       "picker.admin.username" : "Nom d'utilisateur",
       "picker.disconnect" : "Oublier ce Maurice",
       "picker.empty" : "Pour rejoindre ce Maurice sur cet appareil, entrez le code d’invitation que vous avez reçu.",
+      "picker.empty_mail" : "Pour revenir dans ce Maurice sur cet appareil, entrez avec votre adresse mail : nous vous y envoyons un lien.",
       "picker.invite_kept" : "Reprendre votre invitation",
       "picker.invite_waiting" : "Votre invitation chez ce Maurice vous attend.",
       "picker.needs_invite" : "%@ n'a pas de code PIN : saisissez un code d'invitation pour vous connecter sur cet appareil.",
@@ -6388,6 +6392,7 @@
       "picker.admin.username" : "Nome utente",
       "picker.disconnect" : "Dimentica questo Maurice",
       "picker.empty" : "Per unirti a questo Maurice su questo dispositivo, inserisci il codice d’invito che hai ricevuto.",
+      "picker.empty_mail" : "Per rientrare in questo Maurice su questo dispositivo, entra con il tuo indirizzo email: ti arriverà un link.",
       "picker.invite_kept" : "Riprendi il tuo invito",
       "picker.invite_waiting" : "Il tuo invito a questo Maurice ti aspetta.",
       "picker.needs_invite" : "%@ non ha un PIN: inserisci un codice di invito per accedere su questo dispositivo.",
@@ -7750,6 +7755,7 @@
       "picker.admin.username" : "Gebruikersnaam",
       "picker.disconnect" : "Deze Maurice vergeten",
       "picker.empty" : "Om je op dit apparaat bij deze Maurice aan te sluiten, voer je de uitnodigingscode in die je hebt gekregen.",
+      "picker.empty_mail" : "Om op dit apparaat terug te komen in deze Maurice, ga je binnen met je e-mailadres: daar komt een link aan.",
       "picker.invite_kept" : "Ga verder met je uitnodiging",
       "picker.invite_waiting" : "Je uitnodiging voor deze Maurice wacht op je.",
       "picker.needs_invite" : "%@ heeft geen pincode: voer een uitnodigingscode in om op dit apparaat aan te melden.",
@@ -9099,6 +9105,7 @@
       "picker.admin.username" : "Nome de utilizador",
       "picker.disconnect" : "Esquecer este Maurice",
       "picker.empty" : "Para se juntar a este Maurice neste dispositivo, introduza o código de convite que recebeu.",
+      "picker.empty_mail" : "Para voltar a este Maurice neste dispositivo, entre com o seu endereço de email: receberá aí uma ligação.",
       "picker.invite_kept" : "Retomar o seu convite",
       "picker.invite_waiting" : "O seu convite para este Maurice está à sua espera.",
       "picker.needs_invite" : "%@ não tem PIN: introduz um código de convite para entrar neste dispositivo.",
@@ -9497,7 +9504,7 @@
     }
   },
   "source" : {
-    "commit" : "533ac4f",
+    "commit" : "9284295",
     "repo" : "maurice"
   }
 }

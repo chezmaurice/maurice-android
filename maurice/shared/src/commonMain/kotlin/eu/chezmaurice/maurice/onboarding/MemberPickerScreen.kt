@@ -176,6 +176,8 @@ fun MemberPickerScreen(session: Session, household: Household) {
         value = try { session.health(household.serverUrl).entersByMail } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { false }
     }
     var forgotPin by remember { mutableStateOf(false) }
+    var mailEntry by remember { mutableStateOf(false) }
+    if (mailEntry) MailEntryDialog(session, preferred = household.serverUrl, onEntered = { mailEntry = false }, onDismiss = { mailEntry = false })
     if (forgotPin) MailEntryDialog(session, use = "pin", preferred = household.serverUrl, onEntered = { forgotPin = false }, onDismiss = { forgotPin = false })
 
     var options by remember { mutableStateOf(false) }
@@ -199,7 +201,7 @@ fun MemberPickerScreen(session: Session, household: Household) {
         // An invitation received here and not used yet stays on offer (Household.invite).
         val kept = household.invite
         if (household.members.isEmpty()) {
-            Text(L(if (kept != null) "picker.invite_waiting" else "picker.empty"), fontSize = 14.sp, color = theme.inkSoft, textAlign = TextAlign.Center)
+            Text(L(if (kept != null) "picker.invite_waiting" else if (entersByMail) "picker.empty_mail" else "picker.empty"), fontSize = 14.sp, color = theme.inkSoft, textAlign = TextAlign.Center)
             Spacer(Modifier.height(20.dp))
         }
         if (household.members.isNotEmpty()) {
@@ -247,13 +249,14 @@ fun MemberPickerScreen(session: Session, household: Household) {
 
         // The ink button only when no one is here yet: with members, the code is under "More options".
         if (household.members.isEmpty()) Button(
-            onClick = { error = null; if (kept != null) resumeInvite() else panel = Panel.Code },
+            // Where the household lets its members in by mail, the address first (iOS 9284295).
+            onClick = { error = null; if (kept != null) resumeInvite() else if (entersByMail) mailEntry = true else panel = Panel.Code },
             enabled = !busy || panel != null,
             colors = ButtonDefaults.buttonColors(containerColor = theme.ink, contentColor = theme.bg),
             modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().height(50.dp),
         ) {
             if (busy && panel == null) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
-            else Text(L(if (kept != null) "picker.invite_kept" else "enroll.cta"), fontSize = 16.sp)
+            else Text(L(if (kept != null) "picker.invite_kept" else if (entersByMail) "mailentry.title" else "enroll.cta"), fontSize = 16.sp)
         }
         notice?.let {
             Spacer(Modifier.height(12.dp))
@@ -278,6 +281,8 @@ fun MemberPickerScreen(session: Session, household: Household) {
             androidx.compose.material3.DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = theme.surface) {
                 @Composable fun glyph(name: String, tint: androidx.compose.ui.graphics.Color = theme.inkSoft) = Icon(eu.chezmaurice.ui.DomainGlyphs.of(name), null, tint = tint, modifier = Modifier.size(18.dp))
                 val red = androidx.compose.ui.graphics.Color(0xFFC0392B)
+                // A member who is not on this device yet.
+                if (entersByMail) androidx.compose.material3.DropdownMenuItem(text = { Text(L("mailentry.title")) }, leadingIcon = { glyph("envelope") }, onClick = { options = false; error = null; mailEntry = true })
                 androidx.compose.material3.DropdownMenuItem(text = { Text(L("enroll.cta")) }, leadingIcon = { glyph("envelope.open") }, onClick = { options = false; error = null; panel = Panel.Code })
                 androidx.compose.material3.DropdownMenuItem(text = { Text(L("picker.admin_signin")) }, leadingIcon = { glyph("key") }, onClick = { options = false; error = null; panel = Panel.Admin })
                 androidx.compose.material3.HorizontalDivider(color = theme.rule)
