@@ -166,9 +166,14 @@ fun MemberPickerScreen(session: Session, household: Household) {
         PendingInvitation.code?.let { code -> PendingInvitation.code = null; fresh(code) }
         runCatching { session.refreshMembers() }
     }
+    /** « Add a Maurice » is open over this picker. */
+    var adding by remember { mutableStateOf(false) }
     // An invitation that arrives while this is shown (a link tapped from another app).
+    // Not while another Maurice is being added over this picker: the code typed there is for
+    // the household about to be paired, which takes it when it becomes this picker's
+    // (seen on 20 December 2026: the code went to the household shown underneath, which refused it).
     LaunchedEffect(Unit) {
-        PendingInvitation.flow.collect { code -> if (code != null) { PendingInvitation.code = null; fresh(code) } }
+        PendingInvitation.flow.collect { code -> if (code != null && !adding) { PendingInvitation.code = null; fresh(code) } }
     }
 
     // The household gives a forgotten PIN back by mail (entry by mail).
@@ -182,7 +187,6 @@ fun MemberPickerScreen(session: Session, household: Household) {
 
     var options by remember { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
     EntryGround {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(EntryMargin),
