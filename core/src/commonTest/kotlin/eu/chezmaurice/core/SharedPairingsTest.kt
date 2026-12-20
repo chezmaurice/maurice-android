@@ -48,6 +48,24 @@ class SharedPairingsTest {
         assertTrue(carnet.hasToken("C-9", "u2"))
     }
 
+    /** Seen on 20 December 2026: entered by mail at a second address, the two entries came back with one id. */
+    @Test fun aHouseholdKnownAtTwoAddressesKeepsTwoEntries() {
+        val shelf = Shelf()
+        val store = MemoryKeyValueStore().apply {
+            val here = Household(id = "M-1", serverUrl = "https://tilleuls.test", name = "Les Tilleuls", members = listOf(alice), activeMemberId = "u1", key = "K1")
+            val there = here.copy(id = "M-2", serverUrl = "https://tilleuls.example")
+            put("maurice.households", MauriceJson.encodeToString(ListSerializer(Household.serializer()), listOf(here, there)))
+            put("maurice.currentHousehold", "M-2")
+        }
+        val maurice = Session(store, "maurice", shared = shelf)
+        // The other app wrote them back, as it found them.
+        shelf.pairings = shelf.pairings!!.copy(deviceId = "another")
+        maurice.applyShared()
+        val households = maurice.state.value.households
+        assertEquals(households.size, households.map { it.id }.toSet().size, "no two entries with one id")
+        assertEquals(listOf("M-1" to "https://tilleuls.test", "M-2" to "https://tilleuls.example").take(households.size), households.map { it.id to it.serverUrl })
+    }
+
     @Test fun signingOutInOneAppSignsOutInTheOther() {
         val shelf = Shelf()
         val maurice = Session(paired("maurice", "M-1", listOf(alice), "u1", mapOf("u1" to "tok-a")), "maurice", shared = shelf)

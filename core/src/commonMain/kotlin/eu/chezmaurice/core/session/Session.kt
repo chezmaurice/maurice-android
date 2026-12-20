@@ -919,9 +919,14 @@ class Session(
         applyingShared = true
         try {
             val before = _state.value.households
+            // One local entry per shared one: a household known at two addresses (the same key
+            // twice) must not have both taken for the same entry, which would give two the same id.
+            val taken = mutableSetOf<String>()
             val next = pairings.households.map { s ->
-                val local = before.firstOrNull { s.same(it.serverUrl, it.key) }
+                val local = before.firstOrNull { it.id !in taken && it.serverUrl == s.server }
+                    ?: before.firstOrNull { it.id !in taken && s.same(it.serverUrl, it.key) }
                 val id = local?.id ?: newId()
+                taken += id
                 // Joined in the other app: the warning before joining was read there (as on iOS,
                 // which shows it while pairing, never for a household the other app brought).
                 if (local == null) store.put("$prefix.connect_disclosure.${host(s.server)}", "1")
