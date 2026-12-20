@@ -222,6 +222,9 @@ class ChatControllerTest {
         val before = turnPolls
         controller.send("Salut")
         controller.settle()
+        // The re-attach runs on the client's own threads: `settle` may return before it is asked.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (turnPolls < before + 1) kotlinx.coroutines.delay(10) } }
+        controller.settle()
         assertNull(controller.state.value.error)
         assertEquals(before + 1, turnPolls, "one re-attach, then the turn is over")
     }
