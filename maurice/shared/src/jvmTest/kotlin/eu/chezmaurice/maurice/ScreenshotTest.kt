@@ -122,6 +122,24 @@ class ScreenshotTest {
         }
     }
 
+    /** A room: one send button, the field says how Maurice is called, a posted @maurice in its author's colour. */
+    @Test fun room() {
+        val people = listOf(
+            eu.chezmaurice.core.model.Participant("u1", displayName = "Marc", avatarColor = "#2f6f9f"),
+            eu.chezmaurice.core.model.Participant("u2", displayName = "Nadia", avatarColor = "#b5532c"),
+        )
+        val talk = listOf(
+            Message("r1", role = "user", content = "On fait des gnocchi dimanche ?", authorId = "u1"),
+            Message("r2", role = "user", content = "Oui ! @maurice, tu nous redonnes la recette pour six ?", authorId = "u2"),
+            Message("r3", role = "assistant", content = "Pour six, comptez 1,5 kg de pommes de terre."),
+            Message("r4", role = "user", content = "Écris-moi à marc@maurice.example", authorId = "u1"),
+        )
+        val state = ChatState(conversations = conversations, activeId = "c1", messages = talk, participants = people)
+        for (frame in listOf(Frames.phone, Frames.desktop)) for (look in listOf(Looks.day, Looks.night, Looks.english)) {
+            shots += snapshot("room", frame, look, home(state))
+        }
+    }
+
     @Test fun chatStreaming() {
         val state = ChatState(conversations = conversations, activeId = "c1", messages = thread, turnRunning = true)
         val live = Streaming(text = "Pour six personnes, comptez 1,5 kg de pommes de terre", steps = listOf(ToolStep("garden__read_note", 1, true)))

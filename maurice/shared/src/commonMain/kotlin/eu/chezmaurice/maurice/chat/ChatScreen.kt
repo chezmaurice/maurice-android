@@ -626,7 +626,8 @@ private fun MessageRow(
                 ) {
                     if (author != null) { name(); Spacer(Modifier.size(2.dp)) }
                     // What was pasted or shared rides as cards, as it did in the composer.
-                    MessagePieces(pieces, serverUrl, theme.bg)
+                    // In a room, @maurice stands out in its author's colour: that message called him.
+                    MessagePieces(pieces, serverUrl, theme.bg, mention = author?.let { legible(hexColor(it.avatarColor), theme.isDark) })
                 }
                 if (author != null) DropdownMenu(expanded = safety, onDismissRequest = { safety = false }) {
                     DropdownMenuItem(text = { Text(L("report.message")) }, onClick = { safety = false; onReport() })
@@ -658,11 +659,11 @@ private fun MessageRow(
  * as ReplyDocument draws them.
  */
 @Composable
-private fun MessagePieces(pieces: List<Piece>, serverUrl: String, cardBackground: Color) {
+private fun MessagePieces(pieces: List<Piece>, serverUrl: String, cardBackground: Color, mention: Color? = null) {
     val uri = LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (piece in pieces) when (piece) {
-            is Piece.Text -> SelectionContainer { ReplyText(piece.text, serverUrl) }
+            is Piece.Text -> SelectionContainer { ReplyText(piece.text, serverUrl, mention = mention) }
             is Piece.Card -> when (val card = piece.snippet) {
                 is Snippet.Paste -> SnippetCard(L("pasted.title"), if (card.lines == 1) L("pasted.one_line") else L("pasted.lines", card.lines), onRemove = null, loading = false, background = cardBackground)
                 is Snippet.Article -> SnippetCard(
@@ -1079,6 +1080,11 @@ private fun Composer(
     }
     fun send() { if (!streaming && mayAskMaurice) submit(onSend) }
     fun post() = submit(onPost)
+    // A room has one button (20 December 2026): what is sent goes to its people, and to Maurice
+    // too when the message calls him — @maurice. Someone who said no to the AI providers still
+    // writes to the others; a call waits while Maurice is answering.
+    val calls = room && mayAskMaurice && eu.chezmaurice.core.chat.MauriceMention.summons(text)
+    fun sendInRoom() { if (calls) send() else post() }
 
     // The live way of dictating: the household writes while the member speaks, into the field after
     // what was there; at the stop the whole recording is heard once more, and that text stays.
@@ -1169,6 +1175,18 @@ private fun Composer(
             // `text` stays the draft, and the field follows it when it is set
             // from elsewhere — a share, dictation, a send.
             val shown = if (field.text == text) field else TextFieldValue(text, TextRange(text.length))
+            val mention = legible(accent, theme.isDark)
+            // « @ » being typed in a room: Maurice is offered, one touch writes his name.
+            val typing = if (room && shown.selection.collapsed) eu.chezmaurice.core.chat.MauriceMention.typing(shown.text, shown.selection.start) else null
+            if (typing != null) Text(
+                "@maurice", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = mention,
+                modifier = Modifier.padding(bottom = 6.dp).clip(CircleShape).background(theme.surfaceAlt).border(0.5.dp, theme.rule, CircleShape)
+                    .clickable {
+                        val (completed, caret) = eu.chezmaurice.core.chat.MauriceMention.complete(shown.text, typing)
+                        text = completed
+                        field = TextFieldValue(completed, TextRange(caret))
+                    }.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
             BasicTextField(
                 value = shown,
                 onValueChange = { new ->
@@ -1186,12 +1204,14 @@ private fun Composer(
                 // While the household writes what it hears, the field is its own.
                 readOnly = live != null,
                 textStyle = style,
+                // @maurice in the member's colour, as mentions are everywhere: it is what calls him.
+                visualTransformation = if (room) remember(mention) { MentionColour(mention) } else androidx.compose.ui.text.input.VisualTransformation.None,
                 cursorBrush = SolidColor(theme.ink),
                 minLines = 2,
                 maxLines = 10,
                 decorationBox = { inner ->
                     Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                        if (text.isEmpty()) Text(L("chat.composer.placeholder"), style = style.copy(color = theme.inkMute))
+                        if (text.isEmpty()) Text(L(if (room) "chat.composer.placeholder_room" else "chat.composer.placeholder"), style = style.copy(color = theme.inkMute))
                         inner()
                     }
                 },
@@ -1210,6 +1230,7 @@ private fun Composer(
                         // Words still being transcribed count: the send waits for them.
                         canSend = canSend || transcribing,
                         canAskMaurice = !streaming && mayAskMaurice,
+                        callsMaurice = calls,
                     )
                     when (action) {
                         EnterAction.Pass -> return@onPreviewKeyEvent false
@@ -1221,7 +1242,7 @@ private fun Composer(
                             field = TextFieldValue(broken, TextRange(s.min + 1))
                         }
                         EnterAction.AskMaurice -> send()
-                        EnterAction.PostToRoom -> post()
+                        EnterAction.PostToRoom -> sendInRoom()
                     }
                     true
                 },
@@ -1293,8 +1314,11 @@ private fun Composer(
                 }
                 // The pill takes the room the buttons leave and shortens its name: in a room
                 // there are two of them to the right, and neither may be pushed off the row.
+                val fill = legible(accent, theme.isDark)
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     modelPill()
+                    // The mention is typed: said in the member's colour, before the message leaves.
+                    if (calls && !recording) Text(L("chat.composer.maurice_called"), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fill, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp))
                     // While listening, the gap up to the mic carries what it hears.
                     if (recording) LevelMeter(recorder, legible(accent, theme.isDark), Modifier.weight(1f).height(32.dp).padding(horizontal = 6.dp))
                 }
@@ -1309,24 +1333,21 @@ private fun Composer(
                 }
                 // ➤ on the member's colour, muted while there is nothing to send; ⏹ while Maurice answers.
                 // A dark colour is lifted on a dark ground, or the rounds melt into the field.
-                val fill = legible(accent, theme.isDark)
-                val enabled = streaming || (canSend && mayAskMaurice)
-                Box(
-                    Modifier.size(CONTROL).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).background(fill)
-                        .clickable(enabled = enabled) { if (streaming) onStop() else send() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (streaming) Box(Modifier.size(13.dp).clip(RoundedCornerShape(3.dp)).background(Color.White))
-                    else Icon(DomainGlyphs.of("arrow.up"), L("chat.send"), tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-                if (room) {
-                    // 💬 — the room's default: filled in the member's colour once there is a draft.
+                // In a room it is the only button, and what it sends goes to the people there
+                // unless the message calls Maurice; ⏹ shows while he answers and nothing else can leave.
+                val stops = streaming && (!room || calls || !canSend)
+                val enabled = stops || if (room) canSend else (canSend && mayAskMaurice)
+                Box(contentAlignment = Alignment.Center) {
                     Box(
-                        Modifier.size(CONTROL).clip(CircleShape)
-                            .background(if (canSend) fill else Color.Transparent)
-                            .clickable(enabled = canSend, onClick = ::post),
+                        Modifier.size(CONTROL).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).background(fill)
+                            .clickable(enabled = enabled) { if (stops) onStop() else if (room) sendInRoom() else send() },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(MauriceIcons.ChatBubble, L("chat.post_humans"), tint = if (canSend) Color.White else theme.inkMute, modifier = Modifier.size(19.dp)) }
+                    ) {
+                        if (stops) Box(Modifier.size(13.dp).clip(RoundedCornerShape(3.dp)).background(Color.White))
+                        else Icon(DomainGlyphs.of("arrow.up"), L(if (room) "chat.send_room" else "chat.send"), tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                    // The first time in a room: who hears what is sent, and how Maurice is called.
+                    if (room) eu.chezmaurice.maurice.sections.FirstUseTipBubble(eu.chezmaurice.maurice.sections.FirstUseTip.Room, isActive = true, above = true)
                 }
             }
         }
@@ -1430,4 +1451,19 @@ private fun PhotoThumb(jpeg: ByteArray, onRemove: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Default.Close, null, tint = theme.bg, modifier = Modifier.size(12.dp)) }
     }
+}
+
+/** `@maurice` drawn in [colour] in the composer of a room; nothing moves, the offsets are the text's own. */
+private class MentionColour(private val colour: Color) : androidx.compose.ui.text.input.VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val ranges = eu.chezmaurice.core.chat.MauriceMention.ranges(text.text)
+        if (ranges.isEmpty()) return androidx.compose.ui.text.input.TransformedText(text, androidx.compose.ui.text.input.OffsetMapping.Identity)
+        val drawn = androidx.compose.ui.text.buildAnnotatedString {
+            append(text)
+            for (r in ranges) addStyle(androidx.compose.ui.text.SpanStyle(color = colour), r.first, r.last + 1)
+        }
+        return androidx.compose.ui.text.input.TransformedText(drawn, androidx.compose.ui.text.input.OffsetMapping.Identity)
+    }
+    override fun equals(other: Any?) = other is MentionColour && other.colour == colour
+    override fun hashCode() = colour.hashCode()
 }

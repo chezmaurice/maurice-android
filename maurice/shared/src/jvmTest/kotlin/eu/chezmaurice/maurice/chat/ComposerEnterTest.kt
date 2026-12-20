@@ -21,9 +21,21 @@ class ComposerEnterTest {
     @Test fun `in a room it goes to the people, the default button`() =
         assertEquals(EnterAction.PostToRoom, enter(room = true))
 
-    @Test fun `Ctrl-Enter is still Maurice's, in a room too`() {
+    @Test fun `Ctrl-Enter sends too, and in a room it is the room's one send`() {
         assertEquals(EnterAction.AskMaurice, enter(ctrl = true))
-        assertEquals(EnterAction.AskMaurice, enter(ctrl = true, room = true))
+        assertEquals(EnterAction.PostToRoom, enter(ctrl = true, room = true))
+    }
+
+    @Test fun `in a room a message calling Maurice waits while he answers`() {
+        assertEquals(EnterAction.PostToRoom, enterAction(true, false, false, false, false, room = true, canSend = true, canAskMaurice = true, callsMaurice = true))
+        assertEquals(EnterAction.Swallow, enterAction(true, false, false, false, false, room = true, canSend = true, canAskMaurice = false, callsMaurice = true))
+        assertEquals(EnterAction.Swallow, enterAction(true, false, true, false, false, room = true, canSend = true, canAskMaurice = false, callsMaurice = true))
+    }
+
+    @Test fun `a mention in a posted message is marked to be drawn in colour`() {
+        assertEquals("So [@Maurice](maurice-mention:), what now?", markMentions("So @Maurice, what now?"))
+        assertEquals("write to a@maurice.example", markMentions("write to a@maurice.example"))
+        assertEquals("run `@maurice` here", markMentions("run `@maurice` here"))
     }
 
     @Test fun `Shift- and Alt-Enter break the line`() {

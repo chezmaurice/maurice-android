@@ -56,7 +56,9 @@ enum class FirstUseTip(val id: String) {
     /** The row of sections, on the home screen. */
     Sections("sections"),
     /** Carnet's pipe and its count, in a conversation's header. */
-    Pipe("pipe");
+    Pipe("pipe"),
+    /** A room's one send button: who hears what is sent, and how Maurice is called. */
+    Room("room");
 
     private fun key(member: String) = "tips.seen.$id.$member"
     fun seen(store: KeyValueStore, member: String) = store.get(key(member)) != null

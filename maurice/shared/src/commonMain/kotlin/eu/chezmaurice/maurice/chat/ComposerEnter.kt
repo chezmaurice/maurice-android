@@ -12,7 +12,7 @@ internal enum class EnterAction {
     NewLine,
     /** ➤: the draft goes to Maurice. */
     AskMaurice,
-    /** 💬: the draft goes to the room's people. */
+    /** The room's one send: to its people, and to Maurice when the draft calls him. */
     PostToRoom,
 }
 
@@ -20,14 +20,15 @@ internal enum class EnterAction {
  * Enter in the composer (16 November
  * 2026), as in every chat app on a computer:
  *
- * - a **hardware keyboard**'s Enter sends — to the room (💬) in a room, its
- *   default button, to Maurice (➤) otherwise; Shift- or Alt-Enter breaks the
- *   line; Ctrl-Enter is still ➤'s shortcut, in a room too;
+ * - a **hardware keyboard**'s Enter sends, and so does Ctrl-Enter; Shift- or
+ *   Alt-Enter breaks the line. In a room what is sent goes to its people, and
+ *   to Maurice too when the message calls him ([callsMaurice], `@maurice`):
+ *   one button there, one meaning for the key (20 December 2026);
  * - an **on-screen keyboard**'s Enter keeps breaking the line: there, a
  *   message leaves by its button;
  * - while an input method is **composing** (Japanese, Chinese, a dead key),
  *   Enter confirms the composition and is never a send;
- * - with nothing to send, or Maurice still answering (➤), it does nothing.
+ * - with nothing to send, or Maurice still answering what is for him, it does nothing.
  *
  * Until then Enter broke the line everywhere and only Ctrl-Enter sent.
  */
@@ -40,13 +41,14 @@ internal fun enterAction(
     room: Boolean,
     canSend: Boolean,
     canAskMaurice: Boolean,
+    /** In a room: the draft names Maurice, and its author may ask him. */
+    callsMaurice: Boolean = false,
 ): EnterAction {
     if (composing || !hardware) return EnterAction.Pass
-    if (ctrl) return if (canSend && canAskMaurice) EnterAction.AskMaurice else EnterAction.Swallow
-    if (shift || alt) return EnterAction.NewLine
+    if (!ctrl && (shift || alt)) return EnterAction.NewLine
     return when {
         !canSend -> EnterAction.Swallow
-        room -> EnterAction.PostToRoom
+        room -> if (callsMaurice && !canAskMaurice) EnterAction.Swallow else EnterAction.PostToRoom
         canAskMaurice -> EnterAction.AskMaurice
         else -> EnterAction.Swallow
     }
