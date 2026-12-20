@@ -223,8 +223,12 @@ fun MailEntryDialog(
     var word by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // The PIN was asked and is forgotten: the same address is mailed a link
+    // for a new one, without leaving the sheet (iOS 8d3121c).
+    var forgot by remember { mutableStateOf(false) }
+    val asked = if (forgot) "pin" else use
 
-    fun send(raw: String) {
+    fun send(raw: String, use: String = asked) {
         val address = raw.trim()
         if ("@" !in address || busy) return
         busy = true; error = null
@@ -265,7 +269,7 @@ fun MailEntryDialog(
         }
     }
 
-    EntryDialog(L(if (use == "pin") "mailentry.pin_title" else "mailentry.title"), L(if (waiting == null) "common.cancel" else "common.close"), onDismiss) {
+    EntryDialog(L(if (asked == "pin") "mailentry.pin_title" else "mailentry.title"), L(if (waiting == null) "common.cancel" else "common.close"), onDismiss) {
         val instance = review
         val current = waiting
         when {
@@ -281,12 +285,16 @@ fun MailEntryDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            current != null -> MailWait(
-                session, tower, current.poll, current.email, use, preferred,
-                onEntered = { MailEntryPoll.save(session.store, null); onEntered() },
-                startOver = { MailEntryPoll.save(session.store, null); waiting = null },
-                resend = { send(current.email) },
-            )
+            // A new request is a new wait.
+            current != null -> androidx.compose.runtime.key(current.poll) {
+                MailWait(
+                    session, tower, current.poll, current.email, asked, preferred,
+                    onEntered = { MailEntryPoll.save(session.store, null); onEntered() },
+                    startOver = { MailEntryPoll.save(session.store, null); forgot = false; waiting = null },
+                    resend = { send(current.email) },
+                    forgot = if (asked == "enter") { { forgot = true; send(current.email, "pin") } } else null,
+                )
+            }
             else -> EntryForm(
                 caption = L(if (use == "pin") "mailentry.pin_intro" else "mailentry.intro"), error = error, action = L("mailentry.send"),
                 busy = busy, enabled = "@" in email, onAction = { send(email) },
@@ -306,7 +314,7 @@ fun MailEntryDialog(
 @Composable
 private fun EntryForm(
     caption: String, error: String?, action: String, busy: Boolean, enabled: Boolean, onAction: () -> Unit,
-    header: String? = null, fields: @Composable () -> Unit,
+    header: String? = null, footer: (@Composable () -> Unit)? = null, fields: @Composable () -> Unit,
 ) {
     val theme = LocalMauriceTheme.current
     Column(
@@ -326,6 +334,7 @@ private fun EntryForm(
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
                 else Text(action, fontSize = 16.sp)
             }
+            footer?.let { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { it() } }
         }
     }
 }
@@ -339,6 +348,8 @@ private fun EntryForm(
 internal fun MailWait(
     session: Session, tower: SignupTower, poll: String, email: String, use: String, preferred: String? = null,
     onEntered: () -> Unit, startOver: () -> Unit, resend: (() -> Unit)? = null,
+    /** « PIN oublié ? » where the PIN is asked: asks for a new one by mail. */
+    forgot: (() -> Unit)? = null,
 ) {
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -375,7 +386,7 @@ internal fun MailWait(
     val chosen = state.chosen
     val question = state.question
     when {
-        chosen != null && question != null -> PinQuestion(chosen, question, use, state) { pin, confirm -> scope.launch { flow.answer(pin, confirm) } }
+        chosen != null && question != null -> PinQuestion(chosen, question, use, state, forgot) { pin, confirm -> scope.launch { flow.answer(pin, confirm) } }
         state.choosing -> Chooser(state.households) { scope.launch { flow.choose(it) } }
         else -> WaitStatus(state, email, use, startOver, resend)
     }
@@ -467,7 +478,7 @@ private fun Chooser(households: List<EntryHousehold>, onChoose: (EntryHousehold)
 
 /** The PIN: asked when the member has one, chosen when they have none. */
 @Composable
-private fun PinQuestion(household: EntryHousehold, question: String, use: String, state: EntryState, onAnswer: (String, String) -> Unit) {
+private fun PinQuestion(household: EntryHousehold, question: String, use: String, state: EntryState, forgot: (() -> Unit)?, onAnswer: (String, String) -> Unit) {
     val strings = LocalStrings.current
     var pin by remember(question) { mutableStateOf("") }
     var confirm by remember(question) { mutableStateOf("") }
@@ -481,6 +492,7 @@ private fun PinQuestion(household: EntryHousehold, question: String, use: String
         caption = L(if (!choosing) "mailentry.pin_ask" else if (use == "pin") "mailentry.pin_new" else "mailentry.pin_choose"),
         error = state.problem?.let(strings::said), action = L("mailentry.enter"), busy = state.busy, enabled = ready, onAction = submit,
         header = household.title,
+        footer = if (question == "pin_required" && forgot != null) { { TextButton(onClick = forgot) { Text(L("mailentry.pin_forgot"), fontSize = 13.sp, color = LocalMauriceTheme.current.inkSoft) } } } else null,
     ) {
         OutlinedTextField(
             pin, { pin = it.filter(Char::isDigit).take(6) }, singleLine = true, label = { Text(L("pinsetup.placeholder")) },
