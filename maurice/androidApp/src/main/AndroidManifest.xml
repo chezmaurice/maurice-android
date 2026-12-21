@@ -73,6 +73,17 @@
                 <data android:host="account.chezmaurice.eu" />
                 <data android:pathPrefix="/e/" />
             </intent-filter>
+            <!-- The same link under the app's own scheme, maurice://account.chezmaurice.eu/e/<token>:
+                 the "Open in the Maurice app" button of the link's page, for a browser that kept
+                 the https link to itself. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="maurice" />
+                <data android:host="account.chezmaurice.eu" />
+                <data android:pathPrefix="/e/" />
+            </intent-filter>
             <!-- maurice://signup?code=…: the "Open in Maurice" button of the hosting
                  service's page for an access code, which makes a Maurice. (Its own
                  https link, account.chezmaurice.eu/?code=…, is not declared: it

@@ -215,6 +215,8 @@ class MailEntryTest {
     @Test fun theTokenOfAMailedLink() {
         assertEquals("tok_1-A", entryLinkToken("https://account.chezmaurice.eu/e/tok_1-A"))
         assertEquals("tok", entryLinkToken(" https://ACCOUNT.chezmaurice.eu/e/tok?x=1 "))
+        // The page's "Open in the Maurice app" button: the same link under the app's scheme.
+        assertEquals("tok", entryLinkToken("maurice://account.chezmaurice.eu/e/tok"))
         assertEquals("tok", entryLinkToken("http://localhost:8790/e/tok", "http://localhost:8790"))
         assertNull(entryLinkToken("https://account.chezmaurice.eu/e/"))
         assertNull(entryLinkToken("https://account.chezmaurice.eu/e/tok/more"))
