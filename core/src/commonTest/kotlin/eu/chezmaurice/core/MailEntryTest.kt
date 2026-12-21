@@ -57,6 +57,7 @@ class MailEntryTest {
         fun answer(a: Pair<Int, String>) = respond(a.second, HttpStatusCode.fromValue(a.first), json)
         if (request.url.host == "account.chezmaurice.eu") when {
             path == "/api/app/enter" -> answer(200 to """{"poll":"p1"}""")
+            path == "/api/app/signup" -> answer(200 to """{"poll":"p1"}""")
             path == "/api/app/requests/p1" -> answer(requests.next())
             path == "/api/app/requests/p1/attest" -> answer(attest)
             path == "/api/app/links/open" -> answer(requests.next())
@@ -78,8 +79,8 @@ class MailEntryTest {
     private var pauses = 0
     /** A wait goes on asking while the member reads a question: the test lets it turn a few times, then leaves. */
     private var forgotten = 0
-    private fun flow(use: String = "enter", preferred: String? = null) = MailEntryFlow(tower, session, "p1", use, device, preferred,
-        pause = { if (++pauses > 12) throw CancellationException("the screen is gone") }, onEntered = { forgotten++ })
+    private fun flow(use: String = "enter", preferred: String? = null, initial: String = "sent") = MailEntryFlow(tower, session, "p1", use, device, preferred,
+        pause = { if (++pauses > 12) throw CancellationException("the screen is gone") }, onEntered = { forgotten++ }, initial = initial)
     private suspend fun MailEntryFlow.followAWhile() { pauses = 0; try { follow() } catch (_: CancellationException) {} }
 
     private val one = """{"state":"approved","households":[{"server":"https://odile.chezmaurice.eu/","name":"odile","display_name":"Chez nous"}]}"""
@@ -89,7 +90,7 @@ class MailEntryTest {
     @Test fun aLinkIsAskedFor() = runTest {
         val poll = tower.enter("o@example.org", "fr", device, "pin")
         assertEquals("p1", poll.poll); assertNull(poll.review)
-        assertEquals("""POST account.chezmaurice.eu/api/app/enter {"email":"o@example.org","lang":"fr","use":"pin","device":{"kind":"phone","label":"Pixel 8"}}""", sent.single())
+        assertEquals("""POST account.chezmaurice.eu/api/app/enter {"email":"o@example.org","lang":"fr","use":"pin","device":{"kind":"phone","label":"Pixel 8"},"speaks":["to_create"]}""", sent.single())
     }
 
     /** The mail, the click, and a member who is alone in their household: nothing more is asked. */
@@ -225,6 +226,34 @@ class MailEntryTest {
         assertNull(entryLinkToken("maurice://join?server=x&code=ABCD2345"))
     }
 
+    /** No Maurice knows the address: the wait stops on the form, and goes on from it to the making. */
+    @Test fun anUnknownAddressLeadsToMakingAMaurice() = runTest {
+        requests += listOf(200 to """{"state":"sent"}""", 200 to """{"state":"to_create"}""")
+        val f = flow()
+        f.followAWhile()
+        assertEquals("to_create", f.state.value.state)
+        assertEquals(false, f.state.value.stopped)
+
+        assertEquals("p1", tower.signupProved("p1", "Odile", "odile", "fr", device))
+        assertEquals("""POST account.chezmaurice.eu/api/app/signup {"poll":"p1","first_name":"Odile","name":"odile","lang":"fr","device":{"kind":"phone","label":"Pixel 8"}}""", sent.last())
+        // An answer still in flight says `to_create` once more: the form does not come back.
+        f.signedUp()
+        assertEquals("building", f.state.value.state)
+        f.followAWhile()
+        assertEquals("building", f.state.value.state)
+        // Then the making, and the member is in.
+        requests.clear(); requests += listOf(200 to """{"state":"building"}""", 200 to one)
+        attested += session9
+        pauses = 0
+        f.follow()
+        assertEquals(true, f.state.value.entered)
+    }
+
+    /** A request the tower just handed over opens on the form, not on "look in your mail". */
+    @Test fun aRequestHandedOverOpensOnTheForm() {
+        assertEquals("to_create", flow(initial = "to_create").state.value.state)
+    }
+
     @Test fun aLinkOpenedWithNoWaitOnScreen() = runTest {
         val mine = SavedEntry("p1", "o@example.org", "enter")
         // This app's own request: the wait, which then finds it approved.
@@ -245,6 +274,10 @@ class MailEntryTest {
         // Used or expired: said in the app.
         requests.clear(); requests += 410 to """{"error":"gone"}"""
         assertEquals(LinkOutcome.Failed(EntryProblem("mailentry.link_over")), openEntryLink(tower, "tok", mine, device))
+        // The link of a mail to an address no Maurice knows, asked with another request: that
+        // request is this app's from here on, with the poll the answer gave.
+        requests.clear(); requests += 200 to """{"create":{"poll":"p2","email":"new@example.org"}}"""
+        assertEquals(LinkOutcome.Wait(SavedEntry("p2", "new@example.org", "enter"), taken = true), openEntryLink(tower, "tok", mine, device))
         // Opened elsewhere than asked, with nothing under way here.
         requests.clear(); requests += 200 to """{"state":"approved"}"""
         assertIs<LinkOutcome.Nothing>(openEntryLink(tower, "tok", null, device))

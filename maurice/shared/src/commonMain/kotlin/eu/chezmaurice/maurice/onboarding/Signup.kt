@@ -44,7 +44,9 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.chezmaurice.core.session.Session
+import eu.chezmaurice.core.signup.MailEntryPoll
 import eu.chezmaurice.core.signup.NameCheck
+import eu.chezmaurice.core.signup.SavedEntry
 import eu.chezmaurice.core.signup.SignupPoll
 import eu.chezmaurice.core.signup.SignupRefusal
 import eu.chezmaurice.core.signup.SignupTower
@@ -75,12 +77,25 @@ fun SignupDialog(
     val tower = rememberTower(session)
     val language = appLanguage(session)
     var poll by remember { mutableStateOf(SignupPoll.saved(session.store)) }
-    EntryDialog(L("signup.title"), L(if (poll == null) "common.cancel" else "common.close"), onDismiss) {
+    /** A request the tower handed over while this sign-up waited (a link asked elsewhere, opened here): it goes on in its place. */
+    var handed by remember { mutableStateOf<SavedEntry?>(null) }
+    EntryDialog(L("signup.title"), L(if (poll == null && handed == null) "common.cancel" else "common.close"), onDismiss) {
         val current = poll
-        if (current != null) MailWait(
+        val other = handed
+        if (other != null) androidx.compose.runtime.key(other.poll) {
+            MailWait(
+                session, tower, other.poll, other.email, other.use,
+                onEntered = { MailEntryPoll.save(session.store, null); onJoined() },
+                startOver = { MailEntryPoll.save(session.store, null); handed = null },
+                initial = "to_create",
+                taken = { MailEntryPoll.save(session.store, it); handed = it },
+            )
+        }
+        else if (current != null) MailWait(
             session, tower, current, SignupPoll.email(session.store).orEmpty(), "signup",
             onEntered = { SignupPoll.save(session.store, null); onJoined() },
             startOver = { SignupPoll.save(session.store, null); poll = null },
+            taken = { MailEntryPoll.save(session.store, it); handed = it },
         )
         else SignupForm(tower, language, name) { secret, email ->
             SignupPoll.save(session.store, secret)
@@ -90,8 +105,15 @@ fun SignupDialog(
     }
 }
 
+/**
+ * [proved]: an address that already answered a mail, with the request that proves it (poll, address) —
+ * shown, not asked, and no confirmation mail follows.
+ */
 @Composable
-private fun SignupForm(tower: SignupTower, language: String, initialName: String, onSent: (poll: String, email: String) -> Unit) {
+internal fun SignupForm(
+    tower: SignupTower, language: String, initialName: String, proved: Pair<String, String>? = null,
+    onSent: (poll: String, email: String) -> Unit,
+) {
     val theme = LocalMauriceTheme.current
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
@@ -108,7 +130,7 @@ private fun SignupForm(tower: SignupTower, language: String, initialName: String
 
     val trimmedName = name.trim().lowercase()
     val owner = firstName.trim()
-    val canSend = !busy && terms && check?.ok == true && owner.isNotEmpty() && "@" in email
+    val canSend = !busy && terms && check?.ok == true && owner.isNotEmpty() && (proved != null || "@" in email)
 
     // The address, asked about as it is typed.
     LaunchedEffect(trimmedName) {
@@ -132,8 +154,11 @@ private fun SignupForm(tower: SignupTower, language: String, initialName: String
             try {
                 // The `device` is what tells the tower this app enters by mail: no code, no
                 // provider, and the terms shown below taken as accepted.
-                val address = email.trim()
-                onSent(tower.signup(owner, check?.name ?: trimmedName, address, language, ThisDevice.entry), address)
+                val address = proved?.second ?: email.trim()
+                val wished = check?.name ?: trimmedName
+                val secret = if (proved != null) tower.signupProved(proved.first, owner, wished, language, ThisDevice.entry)
+                else tower.signup(owner, wished, address, language, ThisDevice.entry)
+                onSent(secret, address)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SignupRefusal) {
@@ -182,7 +207,8 @@ private fun SignupForm(tower: SignupTower, language: String, initialName: String
             }
 
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
+            if (proved != null) Text(proved.second, fontSize = 16.sp, color = theme.inkSoft, modifier = caption.padding(vertical = 6.dp))
+            else OutlinedTextField(
                 email, { email = it }, singleLine = true, label = { Text(L("signup.email")) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),

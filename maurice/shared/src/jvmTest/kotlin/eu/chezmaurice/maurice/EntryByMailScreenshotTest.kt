@@ -56,6 +56,19 @@ class EntryByMailScreenshotTest {
         assertTrue(shots.all { it.length() > 0 })
     }
 
+    /** The address answered and no Maurice knows it: the form, the address shown and not asked. */
+    @Test fun aMauriceIsMadeFromAnAddressThatAnswered() {
+        val tower = eu.chezmaurice.core.signup.SignupTower(ApiClient.defaultHttpClient())
+        for (frame in listOf(Frames.phone, Frames.desktop)) for (look in listOf(Looks.day, Looks.night, Looks.english, Looks.bigText)) {
+            shots += snapshot("mailentry-create", frame, look) {
+                Surface(Modifier.fillMaxSize()) {
+                    eu.chezmaurice.maurice.onboarding.SignupForm(tower, "fr", "", proved = "p-1" to "camille@example.org") { _, _ -> }
+                }
+            }
+        }
+        assertTrue(shots.all { it.length() > 0 })
+    }
+
     @Test fun theProviderIsChosen() {
         val offered = listOf("lyceum", "mistral", "scaleway")
         for (frame in listOf(Frames.phone, Frames.desktop)) for (look in listOf(Looks.day, Looks.night, Looks.english)) {

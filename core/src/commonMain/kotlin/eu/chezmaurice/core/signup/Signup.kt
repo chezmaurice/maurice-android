@@ -16,6 +16,8 @@ import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -138,10 +140,25 @@ class SignupTower(private val http: HttpClient, baseUrl: String = towerBaseUrl, 
             put("first_name", firstName); put("name", name); put("email", email); put("lang", lang); put("device", device.json())
         }.toString(), Poll.serializer()).poll
 
-    /** `POST /api/app/enter`: a link to enter ([use] `enter`), or to choose a new PIN (`pin`). */
+    /**
+     * The sign-up of a request in `to_create` ([poll]): its address already answered a mail, so
+     * none is given and no confirmation leaves; the same request goes on. Answers the same poll;
+     * `410 gone` when the request is no longer in `to_create`.
+     */
+    suspend fun signupProved(poll: String, firstName: String, name: String, lang: String, device: EntryDevice): String =
+        send(HttpMethod.Post, "/api/app/signup", buildJsonObject {
+            put("poll", poll); put("first_name", firstName); put("name", name); put("lang", lang); put("device", device.json())
+        }.toString(), Poll.serializer()).poll
+
+    /**
+     * `POST /api/app/enter`: a link to enter ([use] `enter`), or to choose a new PIN (`pin`).
+     * `speaks`: this app follows a request to `to_create`, so the mail to an address no Maurice
+     * knows may offer to make one.
+     */
     suspend fun enter(email: String, lang: String, device: EntryDevice, use: String): EntryPoll =
         send(HttpMethod.Post, "/api/app/enter", buildJsonObject {
             put("email", email); put("lang", lang); put("use", use); put("device", device.json())
+            put("speaks", buildJsonArray { add("to_create") })
         }.toString(), EntryPoll.serializer())
 
     /** What became of a sign-up, an entry or a PIN request alike. */

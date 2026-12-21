@@ -85,7 +85,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /*
- * Entering a Maurice by mail (`MailEntryViews.swift`, 7f1687c..533ac4f; the
+ * Entering a Maurice by mail (`MailEntryViews.swift`, 7f1687c..93375fb; the
  * server's docs/entry-by-mail.md). The address, then one wait that serves a
  * sign-up, an entry, a forgotten PIN and an invitation alike: the tower is
  * asked what became of the link, and the household what it wants next.
@@ -128,11 +128,19 @@ object MailLinks {
         val uri = LocalUriHandler.current
         val tower = rememberTower(session)
         var waiting by remember { mutableStateOf<SavedEntry?>(null) }
+        /** The poll of a request the tower handed over: its wait opens on the form. */
+        var handed by remember { mutableStateOf<String?>(null) }
         var problem by remember { mutableStateOf<String?>(null) }
 
+        // No Maurice knows the address: the request the link belongs to is this install's from here on.
+        fun adopt(entry: SavedEntry) {
+            MailEntryPoll.save(session.store, entry)
+            handed = entry.poll
+            waiting = entry
+        }
         suspend fun take(token: String) {
             when (val outcome = openEntryLink(tower, token, entryUnderWay(session.store), ThisDevice.entry)) {
-                is LinkOutcome.Wait -> waiting = outcome.entry
+                is LinkOutcome.Wait -> if (outcome.taken) adopt(outcome.entry) else waiting = outcome.entry
                 is LinkOutcome.Browser -> openInBrowser(outcome.url, uri::openUri)
                 is LinkOutcome.Failed -> problem = strings.said(outcome.problem)
                 LinkOutcome.Nothing -> {}
@@ -159,7 +167,10 @@ object MailLinks {
                 waiting = null
             }
             EntryDialog(L(if (w.use == "invite") "mailentry.invite_title" else "mailentry.title"), L("common.close"), onDismiss = { waiting = null }) {
-                MailWait(session, tower, w.poll, w.email, w.use, onEntered = ::clear, startOver = ::clear)
+                androidx.compose.runtime.key(w.poll) {
+                    MailWait(session, tower, w.poll, w.email, w.use, onEntered = ::clear, startOver = ::clear,
+                        initial = if (w.poll == handed) "to_create" else "sent", taken = ::adopt)
+                }
             }
         }
         problem?.let {
@@ -209,6 +220,8 @@ internal fun EntryDialog(title: String, dismiss: String, onDismiss: () -> Unit, 
 @Composable
 fun MailEntryDialog(
     session: Session, use: String = "enter", prefill: String = "", preferred: String? = null,
+    /** The address was given on the welcome screen ([prefill]): the mail leaves at once. */
+    sendAtOnce: Boolean = false,
     onEntered: () -> Unit, onDismiss: () -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -216,8 +229,10 @@ fun MailEntryDialog(
     val tower = rememberTower(session)
     val language = appLanguage(session)
     var email by remember { mutableStateOf(prefill) }
-    // One under way: straight to the wait.
-    var waiting by remember { mutableStateOf(MailEntryPoll.saved(session.store)?.takeIf { it.use == use }) }
+    // One under way: straight to the wait — for the address just given, when one was.
+    var waiting by remember { mutableStateOf(MailEntryPoll.saved(session.store)?.takeIf { it.use == use && (!sendAtOnce || it.email == prefill) }) }
+    /** The poll of a request the tower handed over: its wait opens on the form. */
+    var handed by remember { mutableStateOf<String?>(null) }
     /** The review instance's address was given: its word is asked, no mail leaves. */
     var review by remember { mutableStateOf<Pair<String, String>?>(null) }
     var word by remember { mutableStateOf("") }
@@ -249,6 +264,8 @@ fun MailEntryDialog(
             } finally { busy = false }
         }
     }
+
+    LaunchedEffect(Unit) { if (sendAtOnce && waiting == null) send(prefill) }
 
     // The people who test the app for a store cannot read a mailbox of ours:
     // on the review instance alone, a word stands in for the mail.
@@ -293,6 +310,8 @@ fun MailEntryDialog(
                     startOver = { MailEntryPoll.save(session.store, null); forgot = false; waiting = null },
                     resend = { send(current.email) },
                     forgot = if (asked == "enter") { { forgot = true; send(current.email, "pin") } } else null,
+                    initial = if (current.poll == handed) "to_create" else "sent",
+                    taken = { entry -> MailEntryPoll.save(session.store, entry); forgot = false; handed = entry.poll; waiting = entry },
                 )
             }
             else -> EntryForm(
@@ -350,14 +369,24 @@ internal fun MailWait(
     onEntered: () -> Unit, startOver: () -> Unit, resend: (() -> Unit)? = null,
     /** « PIN oublié ? » where the PIN is asked: asks for a new one by mail. */
     forgot: (() -> Unit)? = null,
+    /** Where the wait opens: `to_create` for a request the tower just handed over. */
+    initial: String = "sent",
+    /**
+     * The link opened here belonged to another request (the first of two mails, or one asked from
+     * another device), for an address no Maurice knows: the tower handed that request over. The
+     * link is used up by that very answer, so the caller goes on with the entry given — kept on
+     * the device, and waited for in place of this one.
+     */
+    taken: (SavedEntry) -> Unit,
 ) {
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
+    val language = appLanguage(session)
     val flow = remember(poll) {
         MailEntryFlow(tower, session, poll, use, ThisDevice.entry, preferred, onEntered = {
             // Forgotten at once: signing in may take this screen away before it hears of it.
             if (use == "signup") SignupPoll.save(session.store, null) else if (use != "invite") MailEntryPoll.save(session.store, null)
-        })
+        }, initial = initial)
     }
     val state by flow.state.collectAsState()
     LaunchedEffect(flow) { flow.follow() }
@@ -371,7 +400,9 @@ internal fun MailWait(
             MailLinks.pending.value = null
             try {
                 val opened = tower.openLink(token, poll)
+                val create = opened.create
                 if (opened.page != null) openInBrowser(opened.page!!, uri::openUri)
+                else if (create != null) taken(SavedEntry(create.poll, create.email, "enter"))
                 else if (opened.invite) MailLinks.invite.value = token
             } catch (e: CancellationException) {
                 throw e
@@ -388,6 +419,9 @@ internal fun MailWait(
     when {
         chosen != null && question != null -> PinQuestion(chosen, question, use, state, forgot) { pin, confirm -> scope.launch { flow.answer(pin, confirm) } }
         state.choosing -> Chooser(state.households) { scope.launch { flow.choose(it) } }
+        // The address answered and no Maurice knows it: make one. The same request goes on,
+        // so the wait takes over once the form is sent.
+        state.state == "to_create" -> SignupForm(tower, language, "", proved = poll to email) { _, _ -> flow.signedUp() }
         else -> WaitStatus(state, email, use, startOver, resend)
     }
 }

@@ -21,14 +21,15 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /*
  * Entering a Maurice by mail (the server's docs/entry-by-mail.md;
- * `MailEntryViews.swift`, 7f1687c..533ac4f).
+ * `MailEntryViews.swift`, 7f1687c..93375fb).
  *
  * One mechanism: a link received by mail. The app asks the tower for one, the
  * person opens it — here or on another device —, the tower hands the app a
  * short attestation that the address answered, and the household it is for
  * decides who comes in: nothing more when its member is alone, a PIN asked or
  * chosen when there are several. The same wait serves a sign-up, an entry, a
- * forgotten PIN and an invitation.
+ * forgotten PIN and an invitation. An address no Maurice knows leads, by the
+ * same link, to making one (`to_create`): the request goes on from the form.
  */
 
 /** What this app runs on, as the tower shows it on the page "this device is waiting": `phone`, `tablet` or `desktop`, and a model. */
@@ -53,11 +54,17 @@ import kotlinx.serialization.json.jsonPrimitive
     val title: String get() = displayName?.takeIf { it.isNotEmpty() } ?: host
 }
 
-/** `GET /api/app/requests/<poll>`: sent | undeliverable | building | approved | refused | expired. */
+/** `GET /api/app/requests/<poll>`: sent | undeliverable | to_create | building | approved | refused | expired. */
 @Serializable data class EntryRequest(val state: String, val households: List<EntryHousehold> = emptyList())
 
-/** `POST /api/app/links/open`: the link is this app's to open ([state]), another device's ([page], for the browser) or an invitation. */
-@Serializable data class LinkOpened(val state: String? = null, val page: String? = null, val invite: Boolean = false)
+/**
+ * `POST /api/app/links/open`: the link is this app's to open ([state]), another device's ([page], for the browser),
+ * an invitation, or — the link of a mail to an address no Maurice knows, opened without the request it was asked
+ * with — a request handed over to this app ([create]). That answer uses the link up: go on with its poll.
+ */
+@Serializable data class LinkOpened(val state: String? = null, val page: String? = null, val invite: Boolean = false, val create: Create? = null) {
+    @Serializable data class Create(val poll: String, val email: String)
+}
 
 /** The token of `https://account.<tower>/e/<token>`, when the URL is one. */
 fun entryLinkToken(url: String, towerUrl: String = towerBaseUrl): String? {
@@ -97,8 +104,12 @@ data class EntryProblem(val key: String, val said: String? = null)
 
 /** What becomes of a mailed link the app was opened with. */
 sealed interface LinkOutcome {
-    /** It belongs to a request of this app's: wait for it (or, for an invitation, enter with it). */
-    data class Wait(val entry: SavedEntry) : LinkOutcome
+    /**
+     * It belongs to a request of this app's: wait for it (or, for an invitation, enter with it).
+     * [taken]: the tower handed the request over with this answer, towards making a Maurice — the
+     * entry is to be kept on the device, and its wait opens on the form.
+     */
+    data class Wait(val entry: SavedEntry, val taken: Boolean = false) : LinkOutcome
     /** Another device's, or not a link of the entry by mail: the browser's to show. */
     data class Browser(val url: String) : LinkOutcome
     data class Failed(val problem: EntryProblem) : LinkOutcome
@@ -115,6 +126,7 @@ suspend fun openEntryLink(tower: SignupTower, token: String, mine: SavedEntry?, 
     val opened = tower.openLink(token, mine?.poll)
     when {
         opened.invite -> LinkOutcome.Wait(SavedEntry(tower.exchange(token, device), "", "invite"))
+        opened.create != null -> LinkOutcome.Wait(SavedEntry(opened.create.poll, opened.create.email, "enter"), taken = true)
         opened.page != null -> LinkOutcome.Browser(opened.page)
         mine != null -> LinkOutcome.Wait(mine)
         else -> LinkOutcome.Nothing
@@ -135,7 +147,7 @@ suspend fun openEntryLink(tower: SignupTower, token: String, mine: SavedEntry?, 
 
 /** Where a wait stands. */
 data class EntryState(
-    /** sent | undeliverable | building | approved | refused | expired | lost (the tower no longer knows the request). */
+    /** sent | undeliverable | to_create | building | approved | refused | expired | lost (the tower no longer knows the request). */
     val state: String = "sent",
     /** The households that know the address, once approved. */
     val households: List<EntryHousehold> = emptyList(),
@@ -180,9 +192,20 @@ class MailEntryFlow(
      * would open on a wait that is over.
      */
     private val onEntered: () -> Unit = {},
+    /** Where the wait opens: `to_create` for a request the tower just handed over. */
+    initial: String = "sent",
 ) {
-    private val _state = MutableStateFlow(EntryState())
+    private val _state = MutableStateFlow(EntryState(state = initial))
     val state: StateFlow<EntryState> = _state.asStateFlow()
+
+    /** The sign-up left from this request: an answer still in flight must not bring its form back. */
+    private var signedUp = false
+
+    /** The form of a request in `to_create` was sent: the same request goes on to the making. */
+    fun signedUp() {
+        signedUp = true
+        _state.update { it.copy(state = "building") }
+    }
 
     /** Runs until the member is in, or nothing more can come of the request. */
     suspend fun follow() {
@@ -192,7 +215,7 @@ class MailEntryFlow(
             if (s.state != "approved" || s.chosen == null) {
                 try {
                     val r = tower.request(poll)
-                    _state.update { it.copy(state = r.state, households = r.households) }
+                    _state.update { it.copy(state = if (signedUp && r.state == "to_create") it.state else r.state, households = r.households) }
                     if (r.state == "approved" && _state.value.chosen == null) {
                         val one = r.households.singleOrNull() ?: r.households.firstOrNull { same(it.server, preferred) }
                         if (one != null) choose(one)

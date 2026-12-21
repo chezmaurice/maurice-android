@@ -140,11 +140,18 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
         entering = false; scanning = false; error = null
         signingUp = true
     }
-    // « Entrer avec mon adresse mail », or one under way.
-    var mailEntry by remember { mutableStateOf(false) }
+    // The entry by mail, with the address typed on this screen (empty when it comes back to a wait under way).
+    var mailEntry by remember { mutableStateOf<String?>(null) }
+    var email by remember { mutableStateOf("") }
+    fun askByMail() {
+        val address = email.trim()
+        if ("@" !in address || busy) return
+        error = null
+        mailEntry = address
+    }
     // Back after leaving to read the mail: straight to the wait.
     if (offersSignup && onCancel == null) androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (eu.chezmaurice.core.signup.MailEntryPoll.saved(session.store)?.use == "enter") { kotlinx.coroutines.delay(500); mailEntry = true }
+        if (eu.chezmaurice.core.signup.MailEntryPoll.saved(session.store)?.use == "enter") { kotlinx.coroutines.delay(500); if (mailEntry == null) mailEntry = "" }
     }
     // Back after quitting mid-sign-up: straight to the wait (not when adding another household).
     if (offersSignup && onCancel == null) androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -239,24 +246,37 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
             }
         }
         if (offersSignup) {
-            // The way in: a link received by mail.
+            // One question, whoever asks: the address. The link received there enters the
+            // Maurice that knows it, or makes one when none does.
+            androidx.compose.material3.OutlinedTextField(
+                email, { email = it; error = null }, singleLine = true, label = { Text(L("welcome.email")) }, enabled = !busy,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, autoCorrectEnabled = false,
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Go,
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { askByMail() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
             Button(
-                onClick = { error = null; mailEntry = true },
-                enabled = !busy,
+                onClick = ::askByMail,
+                enabled = !busy && "@" in email,
                 colors = ButtonDefaults.buttonColors(containerColor = theme.ink, contentColor = theme.bg),
                 modifier = wide,
             ) {
                 if (busy && !entering) CircularProgressIndicator(Modifier.size(18.dp), color = theme.bg, strokeWidth = 2.dp)
-                else Text(L("mailentry.title"), fontSize = 16.sp)
+                else Text(L("welcome.continue"), fontSize = 16.sp)
             }
-            Spacer(Modifier.height(10.dp))
-            // No Maurice yet: make one. A sign-up under way is picked up again here, even after quitting the app.
-            FilledTonalButton(
-                onClick = { signUp() },
-                enabled = !busy,
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = theme.surfaceAlt, contentColor = theme.ink),
-                modifier = wide,
-            ) { Text(L(if (signupPending) "signup.resume" else "signup.open"), fontSize = 16.sp) }
+            // A sign-up under way is picked up again here, even after quitting the app.
+            if (signupPending) {
+                Spacer(Modifier.height(10.dp))
+                FilledTonalButton(
+                    onClick = { signUp() },
+                    enabled = !busy,
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = theme.surfaceAlt, contentColor = theme.ink),
+                    modifier = wide,
+                ) { Text(L("signup.resume"), fontSize = 16.sp) }
+            }
             // The ways in from before, until every household enters by mail: an
             // invitation scanned or pasted, a code, the address of a household at home.
             Spacer(Modifier.height(8.dp))
@@ -326,7 +346,9 @@ fun PairingScreen(session: Session, onPaired: () -> Unit = {}, onCancel: (() -> 
         SignupDialog(session, name = signupName, onJoined = { closed(); onPaired() }, onDismiss = ::closed)
     }
 
-    if (mailEntry) MailEntryDialog(session, onEntered = { mailEntry = false; onPaired() }, onDismiss = { mailEntry = false })
+    mailEntry?.let { address ->
+        MailEntryDialog(session, prefill = address, sendAtOnce = address.isNotEmpty(), onEntered = { mailEntry = null; onPaired() }, onDismiss = { mailEntry = null })
+    }
 
     if (scanning) {
         QrScanner(
