@@ -50,6 +50,7 @@ object ProviderStyle {
         "zai" -> solid(0xFF2D2D2D)
         "scaleway" -> solid(0xFF4F0599)
         "lyceum" -> solid(0xFF00021A) // the mark's own night blue
+        "inference-coop" -> solid(0xFF5B8C5A) // the mark's green
         "gemini", "google" -> Brush.linearGradient(listOf(Color(0xFF4D83EF), Color(0xFFCD6983)))
         "ollama" -> solid(0xFF00FF00)
         else -> solid(0xFF6B6460)
@@ -58,6 +59,7 @@ object ProviderStyle {
     @Composable
     fun name(p: String): String = when (p) {
         "zai" -> "Z.AI"
+        "inference-coop" -> "INFERENCE COOPERATIVE"
         "gemini", "google" -> "GEMINI"
         "ollama" -> L("persona.provider.ollama")
         else -> p.uppercase()
@@ -65,11 +67,15 @@ object ProviderStyle {
 
     /** A provider's name as a person writes it: the sign-up form, Settings → Models. */
     fun plainName(p: String): String = when (p) {
+        "inference-coop" -> "Inference Cooperative"
         "lyceum" -> "Lyceum"
         "mistral" -> "Mistral"
         "scaleway" -> "Scaleway"
         else -> p.replaceFirstChar { it.uppercase() }
     }
+
+    /** Those the host has a key for and those the admin brings one for, in one list: alphabetical by name. */
+    fun listed(hosted: List<String>, ownKey: List<String>): List<String> = (hosted + ownKey).distinct().sortedBy { plainName(it).lowercase() }
 
     private fun solid(argb: Long) = Brush.linearGradient(listOf(Color(argb), Color(argb)))
 }

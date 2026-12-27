@@ -64,12 +64,13 @@ import kotlinx.coroutines.launch
  * (`ProviderChoiceView.swift`; the server's docs/entry-by-mail.md, "Provider
  * before the first conversation"). A hosted household is born without a
  * provider: nothing is chosen for it. Its owner picks one among those
- * [offered] — listed alike, alphabetically, none ahead — and each member then
+ * [offered], or one of [ownKey], which asks for a key of their own first
+ * ([ProviderKeyDialog]) — listed alike, alphabetically, none ahead — and each member then
  * answers the usual question about the one in place. Anyone else is told the
  * owner has not chosen yet.
  */
 @Composable
-fun ProviderChoiceScreen(store: AiConsentStore, api: AdminModelsApi?, offered: List<String>, owner: Boolean) {
+fun ProviderChoiceScreen(store: AiConsentStore, api: AdminModelsApi?, offered: List<String>, owner: Boolean, ownKey: List<String> = emptyList()) {
     val theme = LocalMauriceTheme.current
     val accent = LocalAccent.current
     val strings = LocalStrings.current
@@ -77,6 +78,7 @@ fun ProviderChoiceScreen(store: AiConsentStore, api: AdminModelsApi?, offered: L
     var picked by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var askingKey by remember { mutableStateOf(false) }
 
     /** Ask the host for the provider, then read until it is in place: a minute or so. The usual question about it comes next by itself. */
     fun choose() {
@@ -121,7 +123,7 @@ fun ProviderChoiceScreen(store: AiConsentStore, api: AdminModelsApi?, offered: L
                     }
                     if (owner) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            for (id in offered) {
+                            for (id in ProviderStyle.listed(offered, ownKey)) {
                                 val shape = RoundedCornerShape(14.dp)
                                 val chosen = picked == id
                                 Row(
@@ -150,7 +152,7 @@ fun ProviderChoiceScreen(store: AiConsentStore, api: AdminModelsApi?, offered: L
                 ) {
                     val wide = Modifier.widthIn(max = 400.dp).fillMaxWidth()
                     val filled = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White)
-                    if (owner) Button(onClick = ::choose, enabled = !busy && picked != null, colors = filled, modifier = wide) {
+                    if (owner) Button(onClick = { if (picked in ownKey) askingKey = true else choose() }, enabled = !busy && picked != null, colors = filled, modifier = wide) {
                         if (busy) { CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.size(8.dp)) }
                         Text(
                             if (busy) L("providerchoice.pending") else picked?.let { L("providerchoice.choose", ProviderStyle.plainName(it)) } ?: L("providerchoice.choose_none"),
@@ -167,6 +169,8 @@ fun ProviderChoiceScreen(store: AiConsentStore, api: AdminModelsApi?, offered: L
             }
         }
     }
+    val keyFor = picked
+    if (askingKey && keyFor != null) ProviderKeyDialog(api, keyFor, onDone = { store.refresh() }) { askingKey = false }
 }
 
 /** Over the composer while no provider is chosen and the question was put off. */

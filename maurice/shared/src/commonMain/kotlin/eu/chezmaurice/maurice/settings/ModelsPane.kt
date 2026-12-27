@@ -227,17 +227,24 @@ private fun ForWhom(m: AdminModels.Row, members: List<AdminModels.Member>, enabl
  * Settings → Models, first group, on a hosted household only: the company
  * whose AI answers this household, and those it may move to (`ProviderGroup`).
  * The keys are the host's, so the household asks and the host does it within
- * a minute or so; the provider is read until it is done. They are listed as
- * the server gives them and nothing is said for or against any of them.
+ * a minute or so; the provider is read until it is done. One kind takes the
+ * admin's own key instead ([ProviderKeyDialog]): the household tries it and
+ * moves at once. All are listed alphabetically and nothing is said for or
+ * against any of them.
  */
 @Composable
-private fun ProviderGroup(api: AdminModelsApi, first: AdminProvider, accent: androidx.compose.ui.graphics.Color, changed: suspend () -> Unit) {
+internal fun ProviderGroup(api: AdminModelsApi, first: AdminProvider, accent: androidx.compose.ui.graphics.Color, changed: suspend () -> Unit) {
     val theme = LocalMauriceTheme.current
     val strings = eu.chezmaurice.ui.LocalStrings.current
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf(first) }
     var asking by remember { mutableStateOf<String?>(null) }
+    var askingKey by remember { mutableStateOf<String?>(null) }
+    val consent = eu.chezmaurice.maurice.consent.LocalAiConsent.current
     var problem by remember { mutableStateOf<String?>(null) }
+
+    /** The models changed, and with them who each member is asked to agree to. */
+    suspend fun moved() { changed(); consent?.refresh() }
 
     // Read the provider every two seconds until the host is done, then say whether the household moved.
     // A change that was under way when the pane opened is followed too.
@@ -248,16 +255,21 @@ private fun ProviderGroup(api: AdminModelsApi, first: AdminProvider, accent: and
             delay(2_000)
             try { data = api.provider() } catch (e: CancellationException) { throw e } catch (_: Throwable) {}
         }
-        if (data.current == wanted) changed() else problem = strings("models.provider.error")
+        if (data.current == wanted) moved() else problem = strings("models.provider.error")
     }
 
     SetGroup(L("models.provider.kicker")) {
         SetCard {
-            for ((index, id) in data.providers.withIndex()) {
+            for ((index, id) in ProviderStyle.listed(data.providers, data.ownKeyProviders).withIndex()) {
                 if (index > 0) SetDivider()
+                val ownKey = id in data.ownKeyProviders
                 Row(
                     Modifier.fillMaxWidth()
-                        .clickable(enabled = data.pending == null) { if (id != data.current) { problem = null; asking = id } }
+                        .clickable(enabled = data.pending == null) {
+                            problem = null
+                            // On the one in place, the same screen replaces the key.
+                            if (ownKey) askingKey = id else if (id != data.current) asking = id
+                        }
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -265,7 +277,7 @@ private fun ProviderGroup(api: AdminModelsApi, first: AdminProvider, accent: and
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(ProviderStyle.plainName(id), fontSize = 13.5.sp, color = theme.ink)
-                        Text(L("signup.provider.$id"), fontSize = 11.5.sp, color = theme.inkMute)
+                        Text(L(if (ownKey && data.current == id) "models.provider.key_saved" else "signup.provider.$id"), fontSize = 11.5.sp, color = theme.inkMute)
                     }
                     if (data.pending == id) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = theme.inkMute)
                     else if (data.current == id) Icon(Icons.Default.Check, null, tint = accent, modifier = Modifier.size(16.dp))
@@ -280,19 +292,25 @@ private fun ProviderGroup(api: AdminModelsApi, first: AdminProvider, accent: and
         }
     }
 
+    askingKey?.let { id ->
+        eu.chezmaurice.maurice.consent.ProviderKeyDialog(api, id, onDone = { data = it; moved() }) { askingKey = null }
+    }
+
     asking?.let { id ->
         val name = ProviderStyle.plainName(id)
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { asking = null },
             containerColor = theme.surface,
             title = { Text(L("models.provider.switch_title", name), color = theme.ink) },
-            text = { Text(L("models.provider.switch_message", name), color = theme.inkSoft) },
+            text = { Text(L("models.provider.switch_message", name) + if (data.current in data.ownKeyProviders) " " + L("models.provider.key_forgotten") else "", color = theme.inkSoft) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     asking = null
                     scope.launch {
                         try {
                             data = api.setProvider(id)
+                            // Done at once, as when coming back to the provider the host still has: nothing to wait for.
+                            if (data.pending == null) { if (data.current == id) moved() else problem = strings("models.provider.error") }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: eu.chezmaurice.core.net.ApiError) {

@@ -1,6 +1,7 @@
 package eu.chezmaurice.core.settings
 
 import eu.chezmaurice.core.net.ApiClient
+import eu.chezmaurice.core.net.ApiError
 import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.SerialName
@@ -79,6 +80,32 @@ class AdminModelsApi(private val api: ApiClient) {
      */
     suspend fun setProvider(id: String): AdminProvider =
         api.decode(api.send(HttpMethod.Post, "/api/admin/provider", buildJsonObject { put("provider", id) }))
+
+    /**
+     * Think with a provider on the admin's own [key], or replace that key
+     * when it is already in place. The household's server tries the key (up
+     * to 15 s), then keeps it: done at once, nothing pending. The key is sent
+     * once and kept nowhere here. A refusal throws; [OwnKeyRefusal.of] reads it.
+     */
+    suspend fun setOwnKey(id: String, key: String): AdminProvider =
+        api.decode(api.send(HttpMethod.Post, "/api/admin/provider", buildJsonObject { put("provider", id); put("key", key.trim()) }))
+}
+
+/** Why a key was not taken (the `code` of `POST /api/admin/provider`). */
+enum class OwnKeyRefusal(val code: String) {
+    Missing("key_missing"),
+    /** The provider refuses it, or it does not open the model Maurice would think with. */
+    Refused("key_refused"),
+    /** The provider did not answer; nothing was saved. */
+    Unchecked("key_unchecked"),
+    /** Another change is under way. */
+    Busy("busy"),
+    NotHosted("not_hosted");
+
+    companion object {
+        /** Null for any other failure. */
+        fun of(e: Throwable): OwnKeyRefusal? = (e as? ApiError)?.code?.let { code -> entries.firstOrNull { it.code == code } }
+    }
 }
 
 /** GET /api/admin/provider: the company whose AI answers the household, and those it may move to. */
@@ -89,4 +116,6 @@ data class AdminProvider(
     val pending: String? = null,
     @kotlinx.serialization.SerialName("can_change") val canChange: Boolean = false,
     val providers: List<String> = emptyList(),
+    /** Those the admin brings their own key for; empty from a server that knows none. */
+    @kotlinx.serialization.SerialName("own_key_providers") val ownKeyProviders: List<String> = emptyList(),
 )

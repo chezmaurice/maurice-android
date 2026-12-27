@@ -43,6 +43,8 @@ data class AiConsentAnswer(
     @SerialName("provider_to_choose") val providerToChoose: Boolean = false,
     /** …and those on offer: alphabetical, none ahead. */
     val offered: List<String> = emptyList(),
+    /** Those that ask the owner for a key of their own; empty from a server that knows none. */
+    @SerialName("offered_own_key") val offeredOwnKey: List<String> = emptyList(),
 )
 
 data class AiConsentState(
@@ -59,6 +61,7 @@ data class AiConsentState(
     /** No provider is chosen for this household yet: the owner's to choose, before anyone's first conversation. */
     val providerToChoose: Boolean get() = loaded && answer?.providerToChoose == true
     val offered: List<String> get() = answer?.offered.orEmpty()
+    val offeredOwnKey: List<String> get() = answer?.offeredOwnKey.orEmpty()
     val showsProviderChoice: Boolean get() = providerToChoose && !providerPostponed
     val record: AiConsentRecord? get() = answer?.record
     val providers: List<AiProvider> get() = answer?.providers.orEmpty()
@@ -157,6 +160,7 @@ class AiConsentStore(private val api: ApiClient) {
             "scaleway" -> AiProvider(id, "Scaleway Generative APIs", "FR", "Paris")
             "mistral" -> AiProvider(id, "Mistral AI", "FR", "Paris")
             "lyceum" -> AiProvider(id, "Lyceum Technology", "EU")
+            "inference-coop" -> AiProvider(id, "The Inference Cooperative", "EU")
             "anthropic" -> AiProvider(id, "Anthropic", "US")
             "openai" -> AiProvider(id, "OpenAI", "US")
             "gemini" -> AiProvider(id, "Google Gemini", "US")

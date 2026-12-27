@@ -294,6 +294,7 @@ fun HomeScreen(session: Session, household: Household, member: Member) {
             eu.chezmaurice.maurice.consent.ProviderChoiceScreen(
                 consent, remember { session.api()?.let { eu.chezmaurice.core.settings.AdminModelsApi(it) } }, consentState.offered,
                 owner = member.role == eu.chezmaurice.core.model.Role.Admin,
+                ownKey = consentState.offeredOwnKey,
             )
         } else if (consentState.showsQuestion) {
             AiConsentScreen(consent, consentState.providers, consentState.newProviders, renewing = consentState.accepted)
